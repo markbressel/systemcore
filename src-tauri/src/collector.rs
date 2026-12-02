@@ -38,12 +38,14 @@ const SRC_LHM: &str = "LibreHardwareMonitor (WMI)";
 const SRC_SMN: &str = "AMD SMU sensor (PawnIO)";
 const SRC_GPU: &str = "D3DKMT / PDH";
 const SRC_NVML: &str = "NVIDIA NVML";
+const SRC_KMT: &str = "D3DKMT adapter perf data";
 const SRC_PDH_GPU: &str = "PDH GPU Adapter Memory";
 const SRC_COMMIT: &str = "GetPerformanceInfo";
 
 const NOTE_CPU_TEMP: &str = "Needs the PawnIO driver";
 const NOTE_CPU_TEMP_ADMIN: &str = "Run SystemCore as administrator";
 const NOTE_NVIDIA_ONLY: &str = "NVIDIA GPUs only for now";
+const NOTE_DRIVER: &str = "Not reported by the graphics driver";
 const NOTE_FPS_ADMIN: &str = "Run SystemCore as administrator to measure FPS";
 const NOTE_NO_FRAMES: &str = "This app is not rendering frames";
 const SRC_ETW: &str = "ETW present events";
@@ -277,6 +279,7 @@ impl Collector {
             Some(g) => {
                 g.refresh(true);
                 let nv = self.nvidia.as_ref().map(|n| n.read()).unwrap_or_default();
+                let kmt = win::kmt::read_all();
                 // shortcut: PDH adapters are keyed by LUID, not PCI; only attributed when there is exactly one GPU.
                 let pdh_mem = if g.len() == 1 { self.pdh.as_ref().and_then(|p| p.gpu_memory()) } else { None };
                 let list = g
@@ -284,6 +287,7 @@ impl Collector {
                     .map(|gpu| {
                         let pci = gpu.pci();
                         let n = nv.iter().find(|r| r.domain == pci.domain && r.bus == pci.bus && r.device == pci.device);
+                        let k = kmt.iter().find(|k| k.bus == pci.bus && k.device == pci.device);
                         let (used, used_src) = match (n.and_then(|r| r.vram_used), &pdh_mem) {
                             (Some(u), _) => (Some(u), SRC_NVML),
                             (None, Some(m)) => (Some(m.dedicated), SRC_PDH_GPU),
@@ -291,7 +295,13 @@ impl Collector {
                             (None, None) => (gpu.used_memory().filter(|m| *m > 0), SRC_GPU),
                         };
                         let sensor = |v: Option<f32>, unit| Metric::from_option(v, unit, SRC_NVML, now, Status::Unsupported).with_note(NOTE_NVIDIA_ONLY);
-                        let clock = |v: Option<u64>| Metric::from_option(v, "MHz", SRC_NVML, now, Status::Unsupported).with_note(NOTE_NVIDIA_ONLY);
+                        // NVML first; otherwise the vendor-neutral driver reading (AMD, Intel).
+                        fn either<T>(nv: Option<T>, kmt: Option<T>, unit: &'static str, now: u64) -> Metric<T> {
+                            match (nv, kmt) {
+                                (Some(v), _) => Metric::ok(v, unit, SRC_NVML, now),
+                                (None, k) => Metric::from_option(k, unit, SRC_KMT, now, Status::Unsupported).with_note(NOTE_DRIVER),
+                            }
+                        }
                         GpuSnapshot {
                             id: pci.to_string(),
                             model: gpu.model().map(str::to_owned),
@@ -302,12 +312,14 @@ impl Collector {
                             vram_total_bytes: Metric::from_option(n.and_then(|r| r.vram_total).or(gpu.total_memory()), "B", SRC_GPU, now, Status::Unsupported),
                             shared_used_bytes: Metric::from_option(pdh_mem.as_ref().map(|m| m.shared), "B", SRC_PDH_GPU, now, Status::Unsupported)
                                 .with_note("Single-GPU systems only for now"),
-                            temperature_c: sensor(n.and_then(|r| r.temperature_c), "°C"),
-                            core_clock_mhz: clock(n.and_then(|r| r.core_clock_mhz)),
-                            max_core_clock_mhz: clock(n.and_then(|r| r.max_core_clock_mhz)),
-                            memory_clock_mhz: clock(n.and_then(|r| r.memory_clock_mhz)),
+                            temperature_c: either(n.and_then(|r| r.temperature_c), k.and_then(|k| k.temperature_c), "°C", now),
+                            core_clock_mhz: either(n.and_then(|r| r.core_clock_mhz), k.and_then(|k| k.core_clock_mhz), "MHz", now),
+                            max_core_clock_mhz: either(n.and_then(|r| r.max_core_clock_mhz), k.and_then(|k| k.max_core_clock_mhz), "MHz", now),
+                            memory_clock_mhz: either(n.and_then(|r| r.memory_clock_mhz), k.and_then(|k| k.memory_clock_mhz), "MHz", now),
                             power_watts: sensor(n.and_then(|r| r.power_watts), "W"),
                             fan_percent: sensor(n.and_then(|r| r.fan_percent), "%"),
+                            // Only needed when there is no percentage.
+                            fan_rpm: either(None, k.filter(|_| n.and_then(|r| r.fan_percent).is_none()).and_then(|k| k.fan_rpm), "RPM", now),
                             thermal_throttling: n.and_then(|r| r.thermal_throttle),
                         }
                     })
@@ -472,6 +484,7 @@ impl Collector {
                     removable: d.is_removable(),
                     health: h.map(|h| h.health.to_owned()),
                     model: h.and_then(|h| h.model.clone()),
+                    bus: h.and_then(|h| h.bus).map(str::to_owned),
                     total_bytes: d.total_space(),
                     available_bytes: d.available_space(),
                     read_bytes_per_sec: r,
@@ -564,7 +577,8 @@ pub fn spawn(app: AppHandle, shared: Shared, prefs: SharedPrefs, hist: SharedHis
             let mut leaks = LeakWatch::default();
             let mut sessions = crate::session::SessionTracker::default();
             let mut game_mode = crate::gamemode::GameMode::default();
-            let mut game_mode_on = false;
+            // Pid of the game the mode was entered for.
+            let mut game_mode_on: Option<u32> = None;
             let mut throttle_noted: [Option<u64>; 2] = [None; 2];
             // Set when fullscreen detection opened the overlay, so leaving fullscreen may close it again.
             let mut auto_opened = false;
@@ -629,14 +643,20 @@ pub fn spawn(app: AppHandle, shared: Shared, prefs: SharedPrefs, hist: SharedHis
                     }
                 }
 
-                if p_now.game_mode && c.game.fullscreen && !game_mode_on {
-                    if let Some(pid) = c.game.pid {
-                        game_mode.enter(pid);
-                        game_mode_on = true;
-                    }
-                } else if game_mode_on && (!c.game.fullscreen || !p_now.game_mode) {
+                // Global game mode (any fullscreen app), or a game set to the High performance plan on the Games page.
+                let global = p_now.game_mode && c.game.fullscreen;
+                let per_game = c.game.process.as_ref().is_some_and(|p| win::game_tweaks::power_games().contains(&p.to_lowercase()));
+                let want = global || per_game;
+                // A different game in front: leave and re-enter for the new one.
+                if game_mode_on.is_some_and(|pid| !want || c.game.pid != Some(pid)) {
                     game_mode.leave();
-                    game_mode_on = false;
+                    game_mode_on = None;
+                }
+                if want && game_mode_on.is_none() {
+                    if let Some(pid) = c.game.pid {
+                        game_mode.enter(pid, global);
+                        game_mode_on = Some(pid);
+                    }
                 }
 
                 let gpu_temp = c.gpu.value.as_ref().and_then(|g| g.first()).and_then(|g| g.temperature_c.value);
@@ -691,6 +711,7 @@ pub fn spawn(app: AppHandle, shared: Shared, prefs: SharedPrefs, hist: SharedHis
                         tx: snap.network.tx_bytes_per_sec.value.map(|v| v as f32),
                         ping: snap.network.latency_ms.value,
                         fps: snap.game.fps.value,
+                        app: snap.game.fps.value.and(snap.game.process.clone()),
                     });
                 }
                 store(&shared, |l| l.system = Some(snap.clone()));
@@ -710,7 +731,7 @@ mod tests {
 
     #[test]
     fn health_alerts_only_when_worse() {
-        let disk = |health| win::wmi_sources::DiskHealth { health, media: None, model: Some("SSD X".into()) };
+        let disk = |health| win::wmi_sources::DiskHealth { health, media: None, model: Some("SSD X".into()), bus: None };
         let map = |h| HashMap::from([("C".to_string(), disk(h))]);
         assert_eq!(health_alerts(&HashMap::new(), &map("Warning"), false), vec!["Drive C: (SSD X) reports Warning. Back up your data."]);
         assert_eq!(

@@ -8,6 +8,7 @@ import { NewsPage } from "../features/news/NewsPage";
 import { AboutPage } from "../features/about/AboutPage";
 import { UpdaterPage } from "../features/updater/UpdaterPage";
 import { LoadoutPage } from "../features/loadout/LoadoutPage";
+import { GamesPage } from "../features/games/GamesPage";
 import { DisplayPage } from "../features/display/DisplayPage";
 import { HardwarePage } from "../features/hardware/HardwarePage";
 import { HistoryPage } from "../features/history/HistoryPage";
@@ -28,9 +29,12 @@ import { startUpdateChecks } from "../stores/update";
 
 // three.js is large: load the 3D lighting page only when it is opened.
 const LightingPage = lazy(() => import("../features/lighting/LightingPage").then((m) => ({ default: m.LightingPage })));
+const MyPcPage = lazy(() => import("../features/lighting/MyPcPage").then((m) => ({ default: m.MyPcPage })));
 
 export function App() {
   const [page, setPage] = useState<PageId>("overview");
+  // Pages visited before this one, for the Back button.
+  const [history, setHistory] = useState<PageId[]>([]);
   const [perfTab, setPerfTab] = useState<PerfTab>("cpu");
   const [starting, setStarting] = useState(true);
   const finishStart = useCallback(() => setStarting(false), []);
@@ -43,18 +47,30 @@ export function App() {
   useEffect(startLighting, []);
   useEffect(startDisplay, []);
 
+  const navigate = (p: PageId) => {
+    if (p === page) return;
+    setHistory([...history, page].slice(-50));
+    setPage(p);
+  };
+  const back = history.length
+    ? () => {
+        setPage(history[history.length - 1]);
+        setHistory(history.slice(0, -1));
+      }
+    : null;
+
   const openPerformance = (tab: PerfTab) => {
     setPerfTab(tab);
-    setPage("performance");
+    navigate("performance");
   };
 
   return (
     <>
     {starting && <IgnitionSplash onDone={finishStart} />}
-    <AppShell page={page} onNavigate={setPage}>
+    <AppShell page={page} onNavigate={navigate} onBack={back}>
       {/* key: a fresh boundary per page, so leaving a broken page clears the error. */}
       <PageErrorBoundary key={page}>
-      {page === "overview" && <OverviewPage onNavigate={setPage} onOpenPerformance={openPerformance} />}
+      {page === "overview" && <OverviewPage onNavigate={navigate} onOpenPerformance={openPerformance} />}
       {page === "performance" && <PerformancePage tab={perfTab} onTab={setPerfTab} />}
       {page === "history" && <HistoryPage />}
       {page === "processes" && <ProcessesPage />}
@@ -62,12 +78,14 @@ export function App() {
       {page === "storage" && <StoragePage />}
       {page === "network" && <NetworkPage />}
       {page === "display" && <DisplayPage />}
-      {(page === "lighting" || page === "peripherals") && <Suspense fallback={<LoadingState />}><LightingPage scope={page === "lighting" ? "pc" : "peripherals"} /></Suspense>}
+      {(page === "lighting" || page === "peripherals") && <Suspense fallback={<LoadingState />}><LightingPage scope={page === "lighting" ? "pc" : "peripherals"} onNavigate={navigate} /></Suspense>}
+      {page === "mypc" && <Suspense fallback={<LoadingState />}><MyPcPage onNavigate={navigate} /></Suspense>}
       {page === "speedtest" && <SpeedTestPage />}
       {page === "benchmark" && <BenchmarkPage />}
       {page === "news" && <NewsPage />}
       {page === "about" && <AboutPage />}
       {page === "updater" && <UpdaterPage />}
+      {page === "games" && <GamesPage onNavigate={navigate} />}
       {page === "loadout" && <LoadoutPage />}
       {page === "startup" && <StartupPage />}
       {page === "settings" && <SettingsPage />}

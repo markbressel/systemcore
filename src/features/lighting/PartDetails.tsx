@@ -9,6 +9,13 @@ import type { Peripheral, RgbDevice } from "../../types/telemetry";
 // Peripheral names change only when something is plugged in; one read per app run is enough.
 let peripherals: Promise<Peripheral[]> | null = null;
 
+const CONNECTION: Record<Peripheral["connection"], string | null> = {
+  usb: "USB cable",
+  receiver: "Wireless (USB receiver)",
+  bluetooth: "Bluetooth",
+  unknown: null,
+};
+
 type Row = [string, string | null | undefined];
 
 const join = (...parts: (string | null | undefined)[]) => parts.filter(Boolean).join(" ") || null;
@@ -40,7 +47,7 @@ export function PartDetails({ part, device }: { part: string; device: RgbDevice 
         ["Temperature", num(gpu?.temperatureC.value, "°C")],
         ["Core clock", num(gpu?.coreClockMhz.value, "MHz")],
         ["Power draw", num(gpu?.powerWatts.value, "W")],
-        ["Fan", num(gpu?.fanPercent.value, "%")],
+        ["Fan", num(gpu?.fanPercent.value, "%") ?? num(gpu?.fanRpm.value, "RPM")],
       );
       break;
     }
@@ -90,8 +97,8 @@ export function PartDetails({ part, device }: { part: string; device: RgbDevice 
       rows.push(
         ["Model", device?.name ?? main?.name],
         ["Manufacturer", main?.manufacturer],
-        ["Connection", main ? (main.wireless ? t("Wireless (USB receiver)") : t("USB cable")) : null],
-        ["USB ID", main ? `${main.vendorId.toString(16).padStart(4, "0")}:${main.productId.toString(16).padStart(4, "0")}`.toUpperCase() : null],
+        ["Connection", main && CONNECTION[main.connection] ? t(CONNECTION[main.connection]!) : null],
+        ["USB ID", main?.vendorId ? `${main.vendorId.toString(16).padStart(4, "0")}:${main.productId.toString(16).padStart(4, "0")}`.toUpperCase() : null],
       );
       for (const other of usb.filter((p) => p !== main)) modules.push(join(other.manufacturer, other.name) ?? other.name);
       if (!device && !main) note = t("No device of this kind is connected.");

@@ -132,6 +132,20 @@ export interface MyPc {
   gpu: number | null;
   vramGb: number | null;
   ramGb: number | null;
+  /** The real part names (Windows), so comparisons and advice stay with the same maker. */
+  cpuName?: string | null;
+  gpuName?: string | null;
+}
+
+export type Vendor = "nvidia" | "amd" | "intel";
+
+/** Maker of a processor or graphics card from its name; null when the name does not tell. */
+export function vendorOf(name: string | null | undefined): Vendor | null {
+  const n = (name ?? "").toLowerCase();
+  if (/nvidia|geforce|\b(rtx|gtx|gt)\s?\d/.test(n)) return "nvidia";
+  if (/\bamd\b|radeon|ryzen|threadripper|athlon|\brx\s?\d/.test(n)) return "amd";
+  if (/intel|core\s?(i\d|ultra)|\barc\b|xeon|pentium|celeron|uhd|iris/.test(n)) return "intel";
+  return null;
 }
 export type Part = "cpu" | "gpu" | "vramGb" | "ramGb";
 export const PARTS: Part[] = ["cpu", "gpu", "vramGb", "ramGb"];
@@ -155,14 +169,26 @@ export function overall(pc: MyPc, min: Spec, rec: Spec): Level | null {
   return levels.includes("low") ? "low" : levels.includes("medium") ? "medium" : "high";
 }
 
-// Parts sold today, slowest first: the upgrade advice names the cheapest one that reaches the target.
-const BUY_GPU: [string, number, number][] = [
-  ["RTX 3050", 135, 8], ["RX 6600", 165, 8], ["RTX 4060", 205, 8], ["RTX 5060", 250, 8], ["RX 9060 XT 16GB", 290, 16],
-  ["RTX 5070", 400, 12], ["RX 9070 XT", 500, 16], ["RTX 5080", 540, 16], ["RTX 5090", 800, 32],
-];
-const BUY_CPU: [string, number][] = [
-  ["Ryzen 5 5600", 10.9], ["Core i5-12400F", 12], ["Ryzen 7 5700X", 14.5], ["Ryzen 7 9700X", 20], ["Core i5-14600K", 24], ["Ryzen 9 9950X", 40],
-];
+// Parts sold today, slowest first: the upgrade advice names the cheapest one that reaches the target,
+// from the same maker as the part in the PC (an AMD owner gets Radeon advice, an Intel CPU stays Intel).
+const BUY_GPU: Record<Vendor | "any", [string, number, number][]> = {
+  nvidia: [["RTX 3050", 135, 8], ["RTX 4060", 205, 8], ["RTX 5060", 250, 8], ["RTX 5060 Ti 16GB", 290, 16], ["RTX 5070", 400, 12], ["RTX 5070 Ti", 480, 16], ["RTX 5080", 540, 16], ["RTX 5090", 800, 32]],
+  amd: [["RX 6600", 165, 8], ["RX 7600", 205, 8], ["RX 9060 XT 16GB", 290, 16], ["RX 7800 XT", 360, 16], ["RX 9070", 450, 16], ["RX 9070 XT", 500, 16], ["RX 7900 XTX", 520, 24]],
+  intel: [["Arc B570", 195, 10], ["Arc B580", 220, 12]],
+  any: [["RTX 3050", 135, 8], ["RX 6600", 165, 8], ["RTX 4060", 205, 8], ["RTX 5060", 250, 8], ["RX 9060 XT 16GB", 290, 16], ["RTX 5070", 400, 12], ["RX 9070 XT", 500, 16], ["RTX 5080", 540, 16], ["RTX 5090", 800, 32]],
+};
+const BUY_CPU: Record<Vendor | "any", [string, number][]> = {
+  amd: [["Ryzen 5 5600", 10.9], ["Ryzen 7 5700X", 14.5], ["Ryzen 5 9600X", 16.9], ["Ryzen 7 9700X", 20], ["Ryzen 9 9900X", 33], ["Ryzen 9 9950X", 40]],
+  intel: [["Core i5-12400F", 12], ["Core i5-13400F", 16], ["Core i5-14600K", 24], ["Core i7-14700K", 35], ["Core i9-14900K", 38]],
+  nvidia: [],
+  any: [["Ryzen 5 5600", 10.9], ["Core i5-12400F", 12], ["Ryzen 7 5700X", 14.5], ["Ryzen 7 9700X", 20], ["Core i5-14600K", 24], ["Ryzen 9 9950X", 40]],
+};
+/** The maker's list, falling back to every maker when it has nothing fast enough. */
+function buyFrom<T extends [string, number, ...unknown[]]>(lists: Record<Vendor | "any", T[]>, vendor: Vendor | null, ok: (e: T) => boolean): T {
+  const own = vendor ? lists[vendor] : [];
+  const all = lists.any;
+  return own.find(ok) ?? all.find(ok) ?? all[all.length - 1];
+}
 
 export interface Upgrade {
   part: "cpu" | "gpu" | "ram";
@@ -178,13 +204,35 @@ export function upgrades(pc: MyPc, min: Spec, rec: Spec): Upgrade[] {
   if (short("gpu") || short("vramGb")) {
     const needGpu = short("gpu") ? target("gpu")! : 0;
     const needVram = Math.max(target("vramGb") ?? 0, pc.vramGb ?? 0);
-    const pick = BUY_GPU.find(([, rel, vram]) => gpu(rel) >= needGpu && vram >= needVram) ?? BUY_GPU[BUY_GPU.length - 1];
+    const pick = buyFrom(BUY_GPU, vendorOf(pc.gpuName), ([, rel, vram]) => gpu(rel) >= needGpu && vram >= needVram);
     out.push({ part: "gpu", to: `${pick[0]} (${pick[2]} GB)` });
   }
-  if (short("cpu")) out.push({ part: "cpu", to: (BUY_CPU.find(([, k]) => cpu(k) >= target("cpu")!) ?? BUY_CPU[BUY_CPU.length - 1])[0] });
+  if (short("cpu")) out.push({ part: "cpu", to: buyFrom(BUY_CPU, vendorOf(pc.cpuName), ([, k]) => cpu(k) >= target("cpu")!)[0] });
   if (short("ramGb")) out.push({ part: "ram", to: `${[8, 16, 32, 64, 128].find((g) => g >= target("ramGb")!) ?? 128} GB` });
   return out;
 }
+
+/** Reference cards of one maker, slowest first, for "performs about like ..." when the real name is unknown. */
+export const GPU_LADDERS: Record<Vendor, [string, number][]> = {
+  nvidia: [
+    ["GTX 750 Ti", gpu(40)], ["GTX 1050 Ti", gpu(60)], ["GTX 1060 3GB", gpu(93)], ["GTX 1060 6GB", gpu(100)], ["GTX 1660 Super", gpu(125)], ["GTX 1070", gpu(132)],
+    ["RTX 2060", gpu(155)], ["RTX 3060", gpu(175)], ["RTX 2070 Super", gpu(200)], ["RTX 3060 Ti", gpu(230)], ["RTX 3070", gpu(265)], ["RTX 4070", gpu(330)],
+    ["RTX 3090", gpu(390)], ["RTX 4080", gpu(480)], ["RTX 4090", gpu(620)],
+  ],
+  amd: [
+    ["RX 550", gpu(25)], ["RX 560", gpu(45)], ["RX 570", gpu(90)], ["RX 580", gpu(100)], ["RX 5600 XT", gpu(150)], ["RX 6600", gpu(165)], ["RX 6600 XT", gpu(190)],
+    ["RX 7600", gpu(205)], ["RX 6700 XT", gpu(245)], ["RX 7700 XT", gpu(295)], ["RX 6800", gpu(300)], ["RX 7800 XT", gpu(360)], ["RX 7900 XT", gpu(450)], ["RX 7900 XTX", gpu(520)],
+  ],
+  intel: [["Intel UHD 630", gpu(15)], ["Iris Xe", gpu(30)], ["Arc A380", gpu(65)], ["Arc A580", gpu(150)], ["Arc A750", gpu(175)], ["Arc A770", gpu(190)], ["Arc B580", gpu(220)]],
+};
+export const CPU_LADDERS: Record<"amd" | "intel", [string, number][]> = {
+  amd: [["Ryzen 5 1600", cpu(6.4)], ["Ryzen 5 3600", cpu(9.3)], ["Ryzen 5 5600X", cpu(11)], ["Ryzen 7 3700X", cpu(12.2)], ["Ryzen 7 5800X", cpu(15)], ["Ryzen 7 9700X", cpu(20)], ["Ryzen 9 7950X", cpu(37)]],
+  intel: [["Core i5-4460", cpu(3.4)], ["Core i7-4770", cpu(5)], ["Core i5-10400", cpu(8.6)], ["Core i5-12400", cpu(12)], ["Core i5-13600K", cpu(24)], ["Core i9-14900K", cpu(38)]],
+};
+
+/** "about <same-maker card>" for a GPU score; the mixed ladder when the maker is unknown. */
+export const closestGpu = (score: number, vendor: Vendor | null) => closest(vendor ? GPU_LADDERS[vendor] : GPU_LADDER, score);
+export const closestCpu = (score: number, vendor: Vendor | null) => closest(vendor === "amd" || vendor === "intel" ? CPU_LADDERS[vendor] : CPU_LADDER, score);
 
 /** Reference parts for "performs about like ...", slowest first. */
 export const GPU_LADDER: [string, number][] = [

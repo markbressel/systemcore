@@ -18,15 +18,38 @@ const NETWORK_USE: [string, string][] = [
   ["Ping", "a connection test to 1.1.1.1 (Cloudflare)"],
   ["News", "the news sites listed on the News page"],
   ["Game search", "the Steam store"],
+  ["Game covers", "Steam's image server, for Steam games on the Games page"],
   ["Updates", "GitHub, where new versions are published"],
   ["Updater and Loadout", "Windows Package Manager and the programs' own download servers, when you check or install"],
   ["Feedback", "Formspree, which forwards your message to the developer by e-mail"],
 ];
 
+const DRAFT_KEY = "systemcore.feedbackDraft";
+
+type Draft = { kind: "bug" | "idea"; title: string; description: string };
+
+function loadDraft(): Draft {
+  try {
+    const d = JSON.parse(localStorage.getItem(DRAFT_KEY) ?? "{}");
+    return { kind: d.kind === "idea" ? "idea" : "bug", title: String(d.title ?? ""), description: String(d.description ?? "") };
+  } catch {
+    return { kind: "bug", title: "", description: "" };
+  }
+}
+
 function FeedbackForm({ system }: { system: string[] }) {
-  const [kind, setKind] = useState<"bug" | "idea">("bug");
-  const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
+  // The draft is kept so leaving the page (or closing the app) does not lose what was typed.
+  const [draft] = useState(loadDraft);
+  const [kind, setKind] = useState<"bug" | "idea">(draft.kind);
+  const [title, setTitle] = useState(draft.title);
+  const [description, setDescription] = useState(draft.description);
+  useEffect(() => {
+    try {
+      localStorage.setItem(DRAFT_KEY, JSON.stringify({ kind, title, description }));
+    } catch {
+      // Storage unavailable: the form still works, the draft just isn't kept.
+    }
+  }, [kind, title, description]);
   const [withSystem, setWithSystem] = useState(true);
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);

@@ -56,6 +56,14 @@
 
   &--sm &__plot { height: 56px; cursor: default; }
   &--lg &__plot { height: 220px; }
+  &--xl &__plot { height: 360px; }
+  // Inline: a click opens the analysis window. Analysis window: drag to select.
+  &__plot--open { cursor: zoom-in; }
+  &__plot--select { cursor: col-resize; touch-action: none; user-select: none; }
+
+  &__open {
+    margin-left: auto;
+  }
 
   &__grid {
     stroke: var(--color-border-subtle);
@@ -73,6 +81,16 @@
     &--max { top: 4px; left: 6px; }
     &--start { bottom: 3px; left: 6px; }
     &--end { bottom: 3px; right: 6px; }
+  }
+
+  // Drag-to-zoom range.
+  &__selection {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    background: color-mix(in srgb, var(--color-accent) 18%, transparent);
+    border-inline: 1px solid var(--color-accent);
+    pointer-events: none;
   }
 
   &__cursor {
@@ -132,5 +150,80 @@
   }
   to {
     transform: none;
+  }
+}
+
+// Large chart in a dialog, to zoom into a part and read lowest / average / highest.
+.chart-analysis {
+  @include surface(var(--color-bg-tertiary));
+  width: min(1100px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  margin: auto;
+  padding: $space-5;
+  color: var(--color-text-primary);
+  display: flex;
+  flex-direction: column;
+  gap: $space-4;
+
+  &:not([open]) { display: none; }
+  &::backdrop { background: rgb(0 0 0 / 60%); }
+
+  &__head {
+    @include flex-between;
+    gap: $space-3;
+  }
+
+  &__title {
+    font-size: $font-lg;
+    font-weight: $weight-semibold;
+  }
+
+  &__hint {
+    display: flex;
+    align-items: center;
+    gap: $space-2;
+    padding: $space-3 $space-4;
+    border: 1px solid color-mix(in srgb, var(--color-accent) 45%, transparent);
+    border-radius: $radius-md;
+    background: color-mix(in srgb, var(--color-accent) 10%, transparent);
+    color: var(--color-text-primary);
+
+    svg {
+      flex: none;
+      width: 18px;
+      height: 18px;
+      color: var(--color-accent);
+    }
+  }
+
+  &__toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: $space-3;
+
+    .chart__legend { margin-left: auto; }
+  }
+
+  &__range {
+    @include mono-num;
+    color: var(--color-text-secondary);
+    font-size: $font-sm;
+  }
+
+  &__stats {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: $font-sm;
+
+    th, td {
+      padding: $space-2 $space-3;
+      text-align: right;
+      border-bottom: 1px solid var(--color-border-subtle);
+    }
+
+    th:first-child { text-align: left; }
+    thead th { @include label-caps; color: var(--color-text-muted); }
+    td { @include mono-num; }
   }
 }

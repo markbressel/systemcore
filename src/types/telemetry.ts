@@ -55,6 +55,8 @@ export interface GpuSnapshot {
   memoryClockMhz: Metric<number>;
   powerWatts: Metric<number>;
   fanPercent: Metric<number>;
+  /** Fan speed when the driver reports RPM instead of a percentage (AMD, Intel). */
+  fanRpm: Metric<number>;
   /** Driver-reported thermal slowdown (NVIDIA only); null when unknown. */
   thermalThrottling: boolean | null;
 }
@@ -131,6 +133,8 @@ export interface DiskInfo {
   /** "Healthy" | "Warning" | "Unhealthy" | "Unknown" */
   health: string | null;
   model: string | null;
+  /** How the disk is attached: "NVMe", "SATA", "USB", "RAID", ... */
+  bus: string | null;
   totalBytes: number;
   availableBytes: number;
   readBytesPerSec: Metric<number>;
@@ -147,6 +151,19 @@ export interface Latest {
   processes: ProcessesSnapshot | null;
   disks: DisksSnapshot | null;
   error: string | null;
+}
+
+/** Mirror of wmi_sources.rs NetAdapter. */
+export interface NetAdapter {
+  name: string;
+  description: string | null;
+  mac: string;
+  kind: "ethernet" | "wifi" | "bluetooth" | "mobile" | "other";
+  virtualAdapter: boolean;
+  connected: boolean;
+  speedBps: number | null;
+  /** The internet goes through this adapter. */
+  internet: boolean;
 }
 
 export interface BoardInfo {
@@ -185,7 +202,7 @@ export interface HardwareInfo {
   gpus: { model: string | null; vendor: string | null; vramTotalBytes: number | null }[];
   /** "Name · driver version" per display adapter. */
   gpuDrivers: string[];
-  networkAdapters: { name: string; mac: string }[];
+  networkAdapters: NetAdapter[];
 }
 
 export type SpeedPhase = "connecting" | "ping" | "download" | "upload" | "done";
@@ -303,5 +320,6 @@ export interface Peripheral {
   manufacturer: string | null;
   vendorId: number;
   productId: number;
-  wireless: boolean;
+  /** "usb" (cable), "receiver" (wireless USB receiver), "bluetooth", or "unknown". */
+  connection: "usb" | "receiver" | "bluetooth" | "unknown";
 }

@@ -1,6 +1,6 @@
 // Self-check for the game requirement parser and estimates (run by `npm run test:ui`).
 import assert from "node:assert/strict";
-import { closest, CPU_LADDER, cpuNeed, GPU_LADDER, gpuNeed, norm, overall, parseSpec, partLevel, upgrades } from "./games.ts";
+import { closest, closestGpu, CPU_LADDER, cpuNeed, GPU_LADDER, gpuNeed, norm, overall, parseSpec, partLevel, upgrades, vendorOf } from "./games.ts";
 
 assert.equal(norm("NVIDIA® GeForce® GTX1060 3GB"), " gtx 1060 3 gb ");
 
@@ -38,6 +38,22 @@ assert.deepEqual(upgrades(pc, min, rec), [{ part: "gpu", to: "RTX 3050 (8 GB)" }
 assert.equal(overall({ ...pc, ramGb: 8 }, min, rec), "low");
 assert.deepEqual(upgrades({ ...pc, ramGb: 8 }, min, rec).map((u) => u.part), ["gpu", "ram"]);
 assert.deepEqual(upgrades({ cpu: 1e9, gpu: 1e9, vramGb: 64, ramGb: 64 }, min, rec), []);
+
+// Same maker: an AMD card owner is compared with and advised Radeon cards, an NVIDIA owner GeForce.
+assert.equal(vendorOf("AMD Radeon RX 6700 XT"), "amd");
+assert.equal(vendorOf("NVIDIA GeForce GTX 1060 3GB"), "nvidia");
+assert.equal(vendorOf("Intel(R) Arc(TM) A770 Graphics"), "intel");
+assert.equal(vendorOf("AMD Ryzen 7 3700X 8-Core Processor"), "amd");
+assert.equal(vendorOf("13th Gen Intel(R) Core(TM) i5-13600K"), "intel");
+assert.equal(vendorOf(null), null);
+assert.match(closestGpu(1079, "amd"), /^RX /, "an AMD card is described with a Radeon");
+assert.match(closestGpu(1079, "nvidia"), /^GTX /);
+const amdGpu = upgrades({ ...pc, gpuName: "AMD Radeon RX 580" }, min, rec).find((u) => u.part === "gpu")!;
+assert.match(amdGpu.to, /^RX /, "Radeon advice for a Radeon owner");
+const nvGpu = upgrades({ ...pc, gpuName: "NVIDIA GeForce GTX 1060" }, min, rec).find((u) => u.part === "gpu")!;
+assert.match(nvGpu.to, /^RTX /, "GeForce advice for a GeForce owner");
+const slowCpu = { ...pc, cpu: 1000, cpuName: "Intel Core i5-4460" };
+assert.match(upgrades(slowCpu, min, rec).find((u) => u.part === "cpu")?.to ?? "Core", /^Core /, "an Intel CPU owner gets Intel advice");
 const none = parseSpec("");
 assert.equal(overall(pc, none, none), null, "nothing listed: cannot tell");
 assert.equal(partLevel("cpu", { ...pc, cpu: null }, min, rec), null, "no benchmark yet");

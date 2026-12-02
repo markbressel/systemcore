@@ -1,4 +1,4 @@
-import { Activity, CircuitBoard, Flame, Gauge, HardDrive, History, Info, Keyboard, LayoutDashboard, Lightbulb, List, Monitor, Network, Newspaper, PackageCheck, Swords, Rocket, Settings, type LucideIcon } from "lucide-react";
+import { Activity, CircuitBoard, Flame, Gamepad2, Gauge, HardDrive, History, Info, Keyboard, LayoutDashboard, Lightbulb, List, Monitor, Network, Newspaper, PcCase, PackageCheck, Swords, Rocket, Settings, type LucideIcon } from "lucide-react";
 
 export interface NavPage {
   id: PageId;
@@ -6,7 +6,7 @@ export interface NavPage {
   icon: LucideIcon;
 }
 
-export type PageId = "overview" | "performance" | "history" | "processes" | "hardware" | "storage" | "network" | "lighting" | "peripherals" | "display" | "speedtest" | "benchmark" | "startup" | "updater" | "loadout" | "news" | "settings" | "about";
+export type PageId = "overview" | "performance" | "history" | "processes" | "games" | "mypc" | "hardware" | "storage" | "network" | "lighting" | "peripherals" | "display" | "speedtest" | "benchmark" | "startup" | "updater" | "loadout" | "news" | "settings" | "about";
 
 export const NAV_SECTIONS: { title: string; pages: NavPage[] }[] = [
   {
@@ -24,6 +24,7 @@ export const NAV_SECTIONS: { title: string; pages: NavPage[] }[] = [
       { id: "hardware", label: "Hardware", icon: CircuitBoard },
       { id: "storage", label: "Storage", icon: HardDrive },
       { id: "network", label: "Network", icon: Network },
+      { id: "mypc", label: "My PC", icon: PcCase },
       { id: "lighting", label: "PC lighting", icon: Lightbulb },
       { id: "peripherals", label: "Peripherals", icon: Keyboard },
       { id: "display", label: "Display", icon: Monitor },
@@ -32,6 +33,7 @@ export const NAV_SECTIONS: { title: string; pages: NavPage[] }[] = [
   {
     title: "Tools",
     pages: [
+      { id: "games", label: "Games", icon: Gamepad2 },
       { id: "speedtest", label: "Speed Test", icon: Gauge },
       { id: "benchmark", label: "Benchmark", icon: Flame },
       { id: "startup", label: "Startup Apps", icon: Rocket },

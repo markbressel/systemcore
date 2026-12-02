@@ -1,18 +1,20 @@
-import { Lightbulb, PackageOpen, RefreshCw, ShieldAlert, Undo2 } from "lucide-react";
+import { ClipboardCopy, Lightbulb, PackageOpen, PcCase, RefreshCw, ShieldAlert, Undo2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { EmptyState, LoadingState } from "../../components/feedback/States";
 import { StatusBadge } from "../../components/feedback/StatusBadge";
 import { PageContainer } from "../../components/layout/PageContainer";
+import type { PageId } from "../../components/layout/navigation";
 import { t } from "../../lib/i18n";
 import { DEFAULT_ACCENT, deviceColor, scanDevices, useLighting } from "../../stores/lighting";
 import { updateSettings, useSettings } from "../../stores/settings";
-import { hardwareDriverStatus, restartAsAdmin } from "../../lib/tauri";
+import { deviceReport, hardwareDriverStatus, restartAsAdmin } from "../../lib/tauri";
 import type { RgbDevice } from "../../types/telemetry";
 import { Switch } from "../settings/SettingsPage";
+import { CASES } from "./layout";
 import { buildPc, buildPeripherals, PART_LABELS, PC_PARTS, PERIPHERAL_PARTS } from "./models";
 import { PartDetails } from "./PartDetails";
 import { Stage3D } from "./Stage3D";
-import type { Stage } from "./stage";
+import type { Kit, Stage } from "./stage";
 
 const PRESETS = ["#ff2a2a", "#ff7a1a", "#ffd21a", "#2aff6a", "#1ad8ff", "#2a5cff", "#a12aff", "#ff2ad4", "#ffffff"];
 // Detected but no color chosen yet: still lit (so it is clickable), in neutral white.
@@ -23,7 +25,7 @@ export type LightingScope = "pc" | "peripherals";
 const SCOPES = {
   pc: {
     parts: PC_PARTS,
-    build: buildPc,
+    build: (k: Kit) => buildPc(k),
     title: "PC lighting",
     subtitle: "RGB parts inside the PC that SystemCore can control directly, without vendor software. Click a lit part to change its color.",
   },
@@ -39,10 +41,16 @@ const partIn = (parts: Record<string, string[]>, d: RgbDevice) => Object.keys(pa
 // Devices of a kind neither scene draws are listed with the peripherals (they are almost always USB gadgets).
 const inScope = (scope: LightingScope, d: RgbDevice) => (scope === "pc" ? partIn(PC_PARTS, d) !== null : partIn(PC_PARTS, d) === null);
 
-export function LightingPage({ scope }: { scope: LightingScope }) {
+export function LightingPage({ scope, onNavigate }: { scope: LightingScope; onNavigate?: (p: PageId) => void }) {
   const settings = useSettings();
   const { devices: all, scanning, errors } = useLighting();
-  const { parts, build, title, subtitle } = SCOPES[scope];
+  const { parts, build: sceneBuild, title, subtitle } = SCOPES[scope];
+  const layout = settings.lighting.pc;
+  const layoutKey = JSON.stringify(layout);
+  // The PC is built from the user's layout: a new layout is a new scene.
+  const build = useMemo(() => (scope === "pc" ? (k: Kit) => buildPc(k, layout) : sceneBuild), [scope, layoutKey]); // layout via layoutKey
+  // An open-frame PC has no side panel to take off.
+  const closable = scope === "pc" && CASES[layout.case].panel;
   const devices = useMemo(() => all?.filter((d) => inScope(scope, d)) ?? null, [all, scope]);
   const slotOf = (d: RgbDevice) => partIn(parts, d);
   const { followAccent, colors } = settings.lighting;
@@ -53,6 +61,12 @@ export function LightingPage({ scope }: { scope: LightingScope }) {
   const [lifted, setLifted] = useState<string | null>(null);
   const [caseOpen, setCaseOpen] = useState(!isPc);
   const stageRef = useRef<Stage | null>(null);
+  const [copied, setCopied] = useState(false);
+  // A rebuilt scene (the layout changed on My PC) starts closed with nothing lifted.
+  useEffect(() => {
+    setLifted(null);
+    setCaseOpen(!closable);
+  }, [build]); // only on a new scene
   // RAM and motherboard lighting go through the PawnIO driver, which only opens for an elevated app.
   const [driver, setDriver] = useState<{ installed: boolean; elevated: boolean } | null>(null);
   useEffect(() => {
@@ -64,8 +78,8 @@ export function LightingPage({ scope }: { scope: LightingScope }) {
     return out;
   }, [parts]);
   // Guide: PC = open → pick → color; peripherals = pick → color.
-  const steps = isPc ? ["Open the PC", "Pick a part", "Set its color"] : ["Pick a device", "Set its color"];
-  const step = lifted ? steps.length - 1 : isPc && !caseOpen ? 0 : steps.length - 2;
+  const steps = closable ? ["Open the PC", "Pick a part", "Set its color"] : isPc ? ["Pick a part", "Set its color"] : ["Pick a device", "Set its color"];
+  const step = lifted ? steps.length - 1 : closable && !caseOpen ? 0 : steps.length - 2;
 
   // shortcut: one device per 3D part (the first found); extra devices of the same kind are only in the list below.
   const bySlot = useMemo(() => {
@@ -97,9 +111,17 @@ export function LightingPage({ scope }: { scope: LightingScope }) {
       title={t(title)}
       subtitle={t(subtitle)}
       actions={
-        <button type="button" className="button button--secondary" disabled={scanning} onClick={() => void scanDevices()}>
-          <RefreshCw className="button__icon" aria-hidden="true" /> {scanning ? t("Searching…") : t("Search again")}
-        </button>
+        <div className="lighting__actions">
+          {!isPc && (
+            // Something listed wrong? This is what Windows reports, ready to paste into a bug report.
+            <button type="button" className="button button--ghost" title={t("Copies what Windows reports about your keyboards, mice, headsets and RGB devices (no serial numbers), to paste into a bug report.")} onClick={() => void deviceReport().then((r) => navigator.clipboard.writeText(r)).then(() => setCopied(true), () => setCopied(false))}>
+              <ClipboardCopy className="button__icon" aria-hidden="true" /> {copied ? t("Copied") : t("Copy device list")}
+            </button>
+          )}
+          <button type="button" className="button button--secondary" disabled={scanning} onClick={() => void scanDevices()}>
+            <RefreshCw className="button__icon" aria-hidden="true" /> {scanning ? t("Searching…") : t("Search again")}
+          </button>
+        </div>
       }
     >
       {driver && !(driver.installed && driver.elevated) && (
@@ -130,6 +152,22 @@ export function LightingPage({ scope }: { scope: LightingScope }) {
           </div>
         </div>
       </section>
+
+      {isPc && onNavigate && (
+        <section className="panel lighting__layout">
+          <div className="setting">
+            <div className="setting__text">
+              <div className="setting__title">{t("This is your PC as set up on My PC")}</div>
+              <div className="setting__hint">{t("Case, cooler and fans are set on the My PC page; here you color them.")}</div>
+            </div>
+            <div className="setting__control">
+              <button type="button" className="button button--secondary" onClick={() => onNavigate("mypc")}>
+                <PcCase className="button__icon" aria-hidden="true" /> {t("Change my PC")}
+              </button>
+            </div>
+          </div>
+        </section>
+      )}
 
       <div className="lighting">
         <section className="panel lighting__view">
@@ -249,7 +287,11 @@ export function LightingPage({ scope }: { scope: LightingScope }) {
                   <span className="lighting__chip" style={{ background: deviceColor(settings, d.id) ?? UNSET }} aria-hidden="true" />
                   <span className="lighting__device-name">{d.name}</span>
                   <span className="lighting__device-meta">{d.backend}</span>
-                  {errors[d.id] ? <StatusBadge tone="danger">{t("Error")}</StatusBadge> : !d.available && <StatusBadge tone="neutral">{t("In background")}</StatusBadge>}
+                  {errors[d.id] ? (
+                    <span title={t("The last color change failed: {error}. It is retried when you return to SystemCore or change the color.", { error: t(errors[d.id]) })}>
+                      <StatusBadge tone="danger">{t("Error")}</StatusBadge>
+                    </span>
+                  ) : !d.available && <StatusBadge tone="neutral">{t("In background")}</StatusBadge>}
                 </button>
               </li>
             ))}

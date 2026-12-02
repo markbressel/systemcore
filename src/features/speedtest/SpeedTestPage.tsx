@@ -4,7 +4,6 @@ import { ErrorState } from "../../components/feedback/States";
 import { HardwareCard } from "../../components/hardware/HardwareCard";
 import { PageContainer } from "../../components/layout/PageContainer";
 import { Gauge } from "../../components/metrics/Gauge";
-import { useSmoothValue } from "../../hooks/useSmoothValue";
 import { t } from "../../lib/i18n";
 import { runSpeedTest, stopSpeedTest, useSpeedTest } from "../../stores/speedtest";
 import type { SpeedPhase } from "../../types/telemetry";
@@ -56,7 +55,9 @@ export function SpeedTestPage() {
   const { running, live, error, history } = useSpeedTest();
   const phase = live?.phase ?? null;
   const stepIndex = phase ? ORDER.indexOf(phase) : -1;
-  const progress = useSmoothValue((live?.progress ?? 0) * 100) ?? 0;
+  // Straight from the measurement (5 updates a second); the CSS transition smooths it. A frame-driven animation
+  // here stalled while the window was covered or busy, and the bar jumped to full only at the end.
+  const progress = Math.min(100, Math.max(0, (live?.progress ?? 0) * 100));
 
   // The dial follows the active transfer and rests at 0 otherwise, so it glides down between phases and after the test.
   const dialValue = (phase === "upload" ? live?.uploadMbps : phase === "download" ? live?.downloadMbps : null) ?? 0;
@@ -92,8 +93,11 @@ export function SpeedTestPage() {
               );
             })}
           </ol>
-          <div className="metric-indicator" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress)}>
-            <span className="metric-indicator__fill" style={{ width: `${progress}%` }} />
+          <div className="speedtest__progress">
+            <div className="metric-indicator speedtest__bar" role="progressbar" aria-label={t("Test progress")} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress)}>
+              <span className="metric-indicator__fill" style={{ width: `${progress}%` }} />
+            </div>
+            <span className="speedtest__percent">{running || phase === "done" ? `${Math.round(progress)}%` : ""}</span>
           </div>
 
           {running ? (
@@ -107,7 +111,7 @@ export function SpeedTestPage() {
           )}
 
           <p className="page__note">
-            {live?.server ? `${t("Server: Cloudflare · {server}", { server: live.server })} · ` : ""}
+            {live?.server ? `${t("Server: Cloudflare data center {server}", { server: live.server })} · ` : ""}
             {t("About 10 s per direction. On fast connections a test can use several hundred MB of data.")}
           </p>
         </div>
@@ -157,7 +161,6 @@ export function SpeedTestPage() {
                   <th className="is-numeric"><span className="data-table__heading">{t("Jitter")}</span></th>
                   <th className="is-numeric"><span className="data-table__heading">{t("Download")}</span></th>
                   <th className="is-numeric"><span className="data-table__heading">{t("Upload")}</span></th>
-                  <th className="is-numeric"><span className="data-table__heading">{t("Server")}</span></th>
                 </tr>
               </thead>
               <tbody>
@@ -168,7 +171,6 @@ export function SpeedTestPage() {
                     <td className="is-numeric data-table__mono">{r.jitterMs?.toFixed(1) ?? "—"} ms</td>
                     <td className="is-numeric data-table__mono u-download">{r.downloadMbps != null ? formatMbps(r.downloadMbps) : "—"} Mbps</td>
                     <td className="is-numeric data-table__mono u-upload">{r.uploadMbps != null ? formatMbps(r.uploadMbps) : "—"} Mbps</td>
-                    <td className="is-numeric data-table__mono">{r.server ?? "—"}</td>
                   </tr>
                 ))}
               </tbody>

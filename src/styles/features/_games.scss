@@ -1,0 +1,366 @@
+@use "../abstracts" as *;
+
+// Games page: summary strip, toolbar, cover grid on the left, details of the picked game on the right.
+.games-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $space-3;
+
+  &__stat {
+    @include surface(var(--color-bg-tertiary));
+    display: flex;
+    align-items: center;
+    gap: $space-2;
+    padding: $space-3 $space-4;
+    border: 1px solid var(--color-border-subtle);
+    border-radius: $radius-md;
+    color: var(--color-text-secondary);
+    font-size: $font-sm;
+
+    svg {
+      width: 18px;
+      height: 18px;
+      color: var(--color-accent);
+    }
+
+    strong {
+      color: var(--color-text-primary);
+      font-family: $font-family-display;
+      font-size: $font-lg;
+    }
+  }
+}
+
+.games-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $space-3;
+
+  &__count {
+    margin-left: $space-1;
+    color: var(--color-text-muted);
+    font-size: $font-xs;
+  }
+
+  &__sort {
+    display: flex;
+    align-items: center;
+    gap: $space-2;
+    margin-left: auto;
+    color: var(--color-text-muted);
+    font-size: $font-sm;
+  }
+}
+
+.games-search {
+  position: relative;
+  flex: 1 1 220px;
+  max-width: 360px;
+
+  svg {
+    position: absolute;
+    top: 50%;
+    left: $space-3;
+    width: 16px;
+    height: 16px;
+    color: var(--color-text-muted);
+    transform: translateY(-50%);
+    pointer-events: none;
+  }
+
+  .input {
+    width: 100%;
+    padding-left: 36px;
+  }
+}
+
+.games {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(360px, 440px);
+  gap: $space-5;
+  align-items: start;
+
+  @include below($bp-compact) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.games-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: $space-4;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+// Steam header images are 460 x 215; the monogram tile keeps the same shape.
+.game-cover {
+  display: block;
+  width: 100%;
+  aspect-ratio: 460 / 215;
+  object-fit: cover;
+  background: var(--color-bg-secondary);
+
+  &--mono {
+    @include flex-center;
+    color: hsl(var(--hue) 80% 82%);
+    font-family: $font-family-display;
+    font-size: 34px;
+    font-weight: $weight-semibold;
+    letter-spacing: 0.06em;
+    background:
+      radial-gradient(circle at 25% 20%, hsl(var(--hue) 70% 45% / 55%), transparent 60%),
+      linear-gradient(135deg, hsl(var(--hue) 45% 22%), hsl(calc(var(--hue) + 40) 45% 12%));
+  }
+
+  &--large {
+    border-radius: $radius-md;
+  }
+
+  &--large#{&}--mono {
+    font-size: 48px;
+  }
+}
+
+.game-card {
+  @include surface(var(--color-bg-tertiary));
+  @include hover-transition(border-color, transform, box-shadow);
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  overflow: hidden;
+  padding: 0;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: $radius-lg;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover {
+    border-color: var(--color-border);
+    transform: translateY(-2px);
+  }
+
+  &--active,
+  &--active:hover {
+    border-color: var(--color-accent);
+    box-shadow: 0 0 0 1px var(--color-accent);
+  }
+
+  &__body {
+    display: flex;
+    flex-direction: column;
+    gap: $space-2;
+    padding: $space-3;
+  }
+
+  &__name {
+    @include truncate;
+    font-weight: $weight-semibold;
+  }
+
+  &__meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: $space-1 $space-2;
+    color: var(--color-text-muted);
+    font-size: $font-xs;
+  }
+}
+
+.game-store {
+  padding: 1px 6px;
+  border: 1px solid var(--color-border);
+  border-radius: $radius-sm;
+  color: var(--color-text-secondary);
+  font-size: $font-xs;
+  font-weight: $weight-medium;
+}
+
+.game-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 6px;
+  border-radius: $radius-sm;
+  font-size: $font-xs;
+  font-weight: $weight-semibold;
+  color: var(--chip);
+  background: color-mix(in srgb, var(--chip) 15%, transparent);
+
+  svg {
+    width: 12px;
+    height: 12px;
+  }
+
+  &--performance { --chip: var(--color-accent); }
+  &--maximum { --chip: var(--color-danger); }
+  &--custom { --chip: var(--color-info); }
+}
+
+.game-details {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: $space-4;
+  min-width: 0;
+
+  &__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: $space-3;
+  }
+
+  &__name {
+    margin: 0;
+    font-family: $font-family-display;
+    font-size: $font-xl;
+    letter-spacing: 0.03em;
+  }
+
+  &__meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: $space-2;
+    margin-top: $space-1;
+    color: var(--color-text-muted);
+    font-size: $font-sm;
+  }
+
+  &__actions {
+    display: flex;
+    gap: $space-2;
+  }
+
+  &__section {
+    display: flex;
+    flex-direction: column;
+    gap: $space-2;
+    padding-top: $space-4;
+    border-top: 1px solid var(--color-border-subtle);
+
+    // Rows inside a section: the section already draws the line above the first.
+    .setting:first-of-type {
+      border-top: 0;
+    }
+
+    .setting {
+      gap: $space-4;
+      padding: $space-3 0;
+    }
+  }
+
+  &__title {
+    @include label-caps;
+    display: flex;
+    align-items: center;
+    gap: $space-2;
+    margin: 0;
+
+    svg {
+      width: 14px;
+      height: 14px;
+      color: var(--color-accent);
+    }
+  }
+
+  &__exe {
+    max-width: 180px;
+  }
+
+  &__admin span {
+    flex: 1;
+  }
+
+  &__links {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+}
+
+.game-modes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: $space-2;
+}
+
+.game-mode {
+  --mode: var(--color-text-secondary);
+  @include hover-transition(border-color, background);
+  display: flex;
+  flex-direction: column;
+  gap: $space-1;
+  padding: $space-3;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: $radius-md;
+  color: var(--color-text-primary);
+  text-align: left;
+  background: var(--color-bg-secondary);
+  cursor: pointer;
+
+  &--performance { --mode: var(--color-accent); }
+  &--maximum { --mode: var(--color-danger); }
+
+  &:hover:not(:disabled) {
+    border-color: var(--mode);
+  }
+
+  &:disabled {
+    cursor: default;
+    opacity: 0.6;
+  }
+
+  &--active {
+    border-color: var(--mode);
+    background: color-mix(in srgb, var(--mode) 14%, var(--color-bg-secondary));
+    box-shadow: inset 0 0 0 1px var(--mode);
+  }
+
+  &__icon {
+    width: 20px;
+    height: 20px;
+    color: var(--mode);
+  }
+
+  &__name {
+    font-weight: $weight-semibold;
+  }
+
+  &__hint {
+    color: var(--color-text-muted);
+    font-size: $font-xs;
+    line-height: 1.4;
+  }
+}
+
+.game-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: $space-3;
+  margin: 0;
+
+  div {
+    padding: $space-2 $space-3;
+    border-radius: $radius-md;
+    background: var(--color-bg-secondary);
+  }
+
+  dt {
+    color: var(--color-text-muted);
+    font-size: $font-xs;
+  }
+
+  dd {
+    @include mono-num;
+    margin: 2px 0 0;
+    font-size: $font-md;
+    font-weight: $weight-semibold;
+  }
+}

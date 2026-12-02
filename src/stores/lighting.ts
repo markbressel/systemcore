@@ -36,14 +36,15 @@ export function deviceColor(s: Settings, id: string): string | null {
 // Color pickers fire on every drag step: keep one write in flight and send only the newest color after it.
 let writing = false;
 let queued = false;
-export async function applyColors() {
+export async function applyColors(only: (d: RgbDevice) => boolean = () => true) {
   if (writing) {
     queued = true;
     return;
   }
   writing = true;
-  const errors: Record<string, string> = {};
-  for (const d of state.devices ?? []) {
+  const errors: Record<string, string> = { ...state.errors };
+  for (const d of (state.devices ?? []).filter(only)) {
+    delete errors[d.id];
     const color = deviceColor(getSettings(), d.id);
     if (!color) continue;
     await setRgbColor(d.id, color).catch((e) => (errors[d.id] = String(e)));
@@ -67,7 +68,8 @@ export async function scanDevices() {
 export function startLighting() {
   const key = () => {
     const s = getSettings();
-    return JSON.stringify([s.lighting, s.lighting.followAccent && s.appearance.accent]);
+    // Only what changes colors: editing the PC layout must not rewrite (and blink) every device.
+    return JSON.stringify([s.lighting.followAccent, s.lighting.colors, s.lighting.followAccent && s.appearance.accent]);
   };
   let last = key();
   const onSettings = () => {
@@ -77,8 +79,10 @@ export function startLighting() {
       void applyColors();
     }
   };
-  // Dynamic Lighting only lets the foreground app drive lights: repaint when the window comes back.
-  const onFocus = () => void applyColors();
+  // Dynamic Lighting only lets the foreground app drive lights: repaint those when the window comes back.
+  // Direct devices (Logitech, motherboard, RAM...) keep their color; rewriting them made every light blink on restore.
+  // A device whose last write failed (a busy bus) gets another try too.
+  const onFocus = () => void applyColors((d) => d.id.startsWith("dl:") || d.id in state.errors);
   const stop = subscribeSettings(onSettings);
   window.addEventListener("focus", onFocus);
   void scanDevices();

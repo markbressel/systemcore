@@ -76,7 +76,7 @@ export function Cockpit({ s, onOpen }: Props) {
 
   // Trip-computer line under the memory display; the arrows pick which reading it shows.
   const info: [string, string | null][] = [
-    [t("Uptime"), s.uptimeSecs.value != null ? formatDuration(s.uptimeSecs.value) : null],
+    [t("PC Runtime"), s.uptimeSecs.value != null ? formatDuration(s.uptimeSecs.value) : null],
     [t("Power draw"), gpu?.powerWatts.value != null ? `${gpu.powerWatts.value.toFixed(0)} W` : null],
     [t("Ping"), s.network.latencyMs.value != null ? `${Math.round(s.network.latencyMs.value)} ms` : null],
     [t("Processes"), s.processCount.value != null ? String(s.processCount.value) : null],

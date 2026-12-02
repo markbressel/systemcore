@@ -39,6 +39,11 @@
     color: var(--color-text-muted);
     font-size: $font-sm;
   }
+
+  &__apps {
+    flex-wrap: wrap;
+    margin-bottom: $space-3;
+  }
 }
 
 .startup {

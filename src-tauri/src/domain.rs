@@ -98,6 +98,8 @@ pub struct GpuSnapshot {
     pub memory_clock_mhz: Metric<u64>,
     pub power_watts: Metric<f32>,
     pub fan_percent: Metric<f32>,
+    /// Fan speed when the driver gives RPM instead of a percentage (AMD, Intel through D3DKMT).
+    pub fan_rpm: Metric<u32>,
     /// Driver-reported thermal slowdown (NVIDIA only); `None` when unknown.
     pub thermal_throttling: Option<bool>,
 }
@@ -192,6 +194,8 @@ pub struct DiskInfo {
     /// Physical disk health from the Storage Management API ("Healthy", "Warning", "Unhealthy", "Unknown").
     pub health: Option<String>,
     pub model: Option<String>,
+    /// How the physical disk is attached ("NVMe", "SATA", "USB", ...), from the Storage Management API.
+    pub bus: Option<String>,
     pub total_bytes: u64,
     pub available_bytes: u64,
     pub read_bytes_per_sec: Metric<f64>,

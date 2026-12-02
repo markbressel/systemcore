@@ -376,9 +376,21 @@ pub fn detect() -> Vec<Found> {
                 kind: "gpu",
                 backend: if c.kind == Kind::Fusion2 { "Gigabyte RGB Fusion 2 (GPU I2C)" } else { "ASRock Polychrome (GPU I2C)" },
                 zones,
-                apply: Box::new(move |rgb| match c.kind {
-                    Kind::Fusion2 => fusion2_static(rgb).iter().try_for_each(|p| bus.write(p)),
-                    Kind::Asrock => asrock_static(&channels, rgb).iter().try_for_each(|p| bus.write(p)),
+                apply: Box::new(move |rgb| {
+                    let send = || match c.kind {
+                        Kind::Fusion2 => fusion2_static(rgb).iter().try_for_each(|p| bus.write(p)),
+                        Kind::Asrock => asrock_static(&channels, rgb).iter().try_for_each(|p| bus.write(p)),
+                    };
+                    // The driver polls the same bus (sensors, display); a write that lands then fails once.
+                    // Static color packets are safe to repeat.
+                    send().or_else(|_| {
+                        sleep(Duration::from_millis(60));
+                        send()
+                    })
+                    .or_else(|_| {
+                        sleep(Duration::from_millis(200));
+                        send()
+                    })
                 }),
             })
         })

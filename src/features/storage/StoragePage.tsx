@@ -11,6 +11,13 @@ import { useTelemetry } from "../../stores/telemetry";
 import { CleanupCard } from "./CleanupCard";
 import { SpaceCard } from "./SpaceCard";
 
+/** Interface label and the speed it allows, for the drive's connection row. */
+const BUS: Record<string, [string, string]> = {
+  NVMe: ["NVMe (M.2 / PCIe)", "PCIe lanes: several GB/s, the fastest kind"],
+  SATA: ["SATA", "SATA III allows up to about 550 MB/s"],
+  USB: ["USB", "Speed depends on the USB port and cable"],
+};
+
 export function StoragePage() {
   const { disks } = useTelemetry();
   if (!disks) return <LoadingState label={t("Reading volumes…")} />;
@@ -43,6 +50,7 @@ export function StoragePage() {
                   [t("Capacity"), <span className="u-mono">{formatBytes(d.totalBytes)}</span>],
                   [t("File system"), d.fileSystem || null],
                   [t("Drive type"), <StatusBadge tone="neutral">{kind}{d.removable ? ` · ${t("removable")}` : ""}</StatusBadge>],
+                  [t("Connection"), d.bus && <span title={BUS[d.bus] ? t(BUS[d.bus][1]) : undefined}>{t(BUS[d.bus]?.[0] ?? d.bus)}</span>],
                   [t("Health"), d.health && <StatusBadge tone={healthTone}>{t(d.health)}</StatusBadge>],
                 ]}
               />
@@ -62,7 +70,7 @@ export function StoragePage() {
       </div>
       <div className="grid grid--split">
         <CleanupCard />
-        <SpaceCard drives={disks.disks.filter((d) => !d.removable).map((d) => d.mountPoint)} />
+        <SpaceCard drives={disks.disks.filter((d) => !d.removable)} />
       </div>
     </PageContainer>
   );

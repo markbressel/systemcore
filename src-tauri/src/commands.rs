@@ -182,10 +182,76 @@ pub fn set_startup_enabled(id: String, enabled: bool) -> Result<(), String> {
 
 /// The last `minutes` (max 24 h) as 360 equal time buckets, oldest first.
 #[tauri::command]
-pub fn get_history(minutes: u64, state: tauri::State<'_, crate::history::SharedHistory>) -> Vec<crate::history::Point> {
+pub fn get_history(minutes: u64, app: Option<String>, state: tauri::State<'_, crate::history::SharedHistory>) -> Vec<crate::history::Point> {
     let now = crate::domain::now_ms();
     let since = now.saturating_sub(minutes.clamp(1, 24 * 60) * 60_000);
-    state.lock().map(|q| crate::history::query(&q, since, now, 360)).unwrap_or_default()
+    state.lock().map(|q| crate::history::query(&q, since, now, 360, app.as_deref())).unwrap_or_default()
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NetworkChoice {
+    adapters: Vec<win::wmi_sources::NetAdapter>,
+    /// Name of the adapter forced for internet traffic; None = Windows decides.
+    preferred: Option<String>,
+}
+
+fn network_choice() -> NetworkChoice {
+    let adapters = win::wmi_sources::network_adapters().unwrap_or_default();
+    let preferred = win::net_prefer::preferred(&adapters);
+    NetworkChoice { adapters, preferred }
+}
+
+/// Network adapters and which one the internet is set to prefer (WMI, so off the UI thread).
+#[tauri::command]
+pub async fn get_network_choice() -> Result<NetworkChoice, String> {
+    tauri::async_runtime::spawn_blocking(network_choice).await.map_err(|e| e.to_string())
+}
+
+/// Prefers the named adapter (cable or Wi-Fi) for internet traffic, or hands the choice back to Windows (None).
+#[tauri::command]
+pub async fn set_network_choice(name: Option<String>) -> Result<NetworkChoice, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let adapters = win::wmi_sources::network_adapters().ok_or("Windows did not list the network adapters.")?;
+        win::net_prefer::set_preferred(&adapters, name.as_deref())?;
+        Ok(network_choice())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Installed Steam, Epic and GOG games. Walks the game folders for their exe, so off the UI thread.
+#[tauri::command]
+pub async fn list_games() -> Result<Vec<win::games::Game>, String> {
+    tauri::async_runtime::spawn_blocking(win::games::scan).await.map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn launch_game(id: String) -> Result<(), String> {
+    win::games::launch(&id)
+}
+
+#[tauri::command]
+pub fn open_game_folder(id: String) -> Result<(), String> {
+    win::games::open_folder(&id)
+}
+
+#[tauri::command]
+pub fn get_game_tweaks(exe: String) -> Result<win::game_tweaks::Tweaks, String> {
+    win::game_tweaks::get(&exe)
+}
+
+#[tauri::command]
+pub fn set_game_tweaks(exe: String, tweaks: win::game_tweaks::Tweaks) -> Result<(), String> {
+    win::game_tweaks::set(&exe, &tweaks)
+}
+
+/// Apps whose frame rate was measured in the last `minutes`, most measured first.
+#[tauri::command]
+pub fn get_history_fps_apps(minutes: u64, state: tauri::State<'_, crate::history::SharedHistory>) -> Vec<String> {
+    let now = crate::domain::now_ms();
+    let since = now.saturating_sub(minutes.clamp(1, 24 * 60) * 60_000);
+    state.lock().map(|q| crate::history::fps_apps(&q, since, now)).unwrap_or_default()
 }
 
 #[tauri::command]
@@ -323,6 +389,34 @@ pub async fn set_display_color(id: String, adjust: win::display::ColorAdjust) ->
     tauri::async_runtime::spawn_blocking(move || win::display::apply(&id, &adjust)).await.map_err(|e| e.to_string())?
 }
 
+/// Saturation and color-vision correction for every screen (Windows' screen color filter).
+#[tauri::command]
+pub async fn set_color_filter(filter: win::color_matrix::ColorFilter) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || win::color_matrix::apply(&filter)).await.map_err(|e| e.to_string())?
+}
+
+/// Resolutions and refresh rates the display offers, the current one and the scaling mode.
+#[tauri::command]
+pub async fn get_display_modes(id: String) -> Result<win::display::Modes, String> {
+    tauri::async_runtime::spawn_blocking(move || win::display::modes(&id)).await.map_err(|e| e.to_string())?
+}
+
+/// Switches the mode for now; it reverts by itself unless `keep_display_mode` follows.
+#[tauri::command]
+pub async fn set_display_mode(id: String, mode: win::display::Mode, scaling: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || win::display::set_mode(&id, mode, &scaling)).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub async fn keep_display_mode(id: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || win::display::keep_mode(&id)).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub async fn revert_display_mode(id: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || win::display::revert_mode(&id)).await.map_err(|e| e.to_string())?
+}
+
 /// The monitor's own brightness/contrast over DDC/CI.
 #[tauri::command]
 pub async fn set_display_hardware(id: String, brightness: Option<u32>, contrast: Option<u32>) -> Result<(), String> {
@@ -333,6 +427,12 @@ pub async fn set_display_hardware(id: String, brightness: Option<u32>, contrast:
 #[tauri::command]
 pub async fn list_peripherals() -> Result<Vec<win::lights::Peripheral>, String> {
     tauri::async_runtime::spawn_blocking(win::lights::peripherals).await.map_err(|e| e.to_string())
+}
+
+/// Plain-text list of what Windows reports about input and RGB devices, for the user to send with a problem.
+#[tauri::command]
+pub async fn device_report() -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(win::lights::device_report).await.map_err(|e| e.to_string())
 }
 
 /// Start with Windows (Task Scheduler task, elevated).

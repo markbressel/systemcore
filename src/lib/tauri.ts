@@ -2,13 +2,27 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type { AlertSettings, ColorAdjust } from "../stores/settings";
-import type { CleanupTarget, DisksSnapshot, FolderScan, GameSession, HardwareInfo, HistoryPoint, Latest, Priority, ProcessesSnapshot, DisplayInfo, Peripheral, RgbDevice, SpeedProgress, StartupApp, SystemSnapshot } from "../types/telemetry";
+import type { CleanupTarget, DisksSnapshot, FolderScan, GameSession, HardwareInfo, HistoryPoint, Latest, NetAdapter, Priority, ProcessesSnapshot, DisplayInfo, Peripheral, RgbDevice, SpeedProgress, StartupApp, SystemSnapshot } from "../types/telemetry";
 
 export const getLatest = () => invoke<Latest>("get_latest");
 export const listDisplays = () => invoke<DisplayInfo[]>("list_displays");
 export const setDisplayColor = (id: string, adjust: ColorAdjust) => invoke<void>("set_display_color", { id, adjust });
 export const setDisplayHardware = (id: string, brightness: number | null, contrast: number | null) => invoke<void>("set_display_hardware", { id, brightness, contrast });
+/** Whole-screen color matrix: saturation (0..2) and color-vision correction. */
+export const setColorFilter = (filter: { saturation: number; vision: string; strength: number }) => invoke<void>("set_color_filter", { filter });
+export interface DisplayMode {
+  width: number;
+  height: number;
+  hz: number;
+}
+export type Scaling = "default" | "stretch" | "center";
+export const getDisplayModes = (id: string) => invoke<{ current: DisplayMode; modes: DisplayMode[]; scaling: Scaling }>("get_display_modes", { id });
+/** Switches for now; reverts by itself after 15 s unless keepDisplayMode follows. */
+export const setDisplayMode = (id: string, mode: DisplayMode, scaling: Scaling) => invoke<void>("set_display_mode", { id, mode, scaling });
+export const keepDisplayMode = (id: string) => invoke<void>("keep_display_mode", { id });
+export const revertDisplayMode = (id: string) => invoke<void>("revert_display_mode", { id });
 export const listPeripherals = () => invoke<Peripheral[]>("list_peripherals");
+export const deviceReport = () => invoke<string>("device_report");
 export const listRgbDevices = () => invoke<RgbDevice[]>("list_rgb_devices");
 export const setRgbColor = (id: string, color: string) => invoke<void>("set_rgb_color", { id, color });
 export const getHardware = () => invoke<HardwareInfo>("get_hardware");
@@ -26,7 +40,45 @@ export const setProcessPriority = (pid: number, startTime: number, priority: Pri
 export const searchProcess = (pid: number, startTime: number) => invoke<void>("search_process", { pid, startTime });
 export const listStartupApps = () => invoke<StartupApp[]>("list_startup_apps");
 export const setStartupEnabled = (id: string, enabled: boolean) => invoke<void>("set_startup_enabled", { id, enabled });
-export const getHistory = (minutes: number) => invoke<HistoryPoint[]>("get_history", { minutes });
+/** `app`: only that process's frame rate in the fps column. */
+export const getHistory = (minutes: number, app: string | null = null) => invoke<HistoryPoint[]>("get_history", { minutes, app });
+export const getHistoryFpsApps = (minutes: number) => invoke<string[]>("get_history_fps_apps", { minutes });
+
+/** Mirror of src-tauri/src/platform/windows/games.rs. */
+export interface Game {
+  id: string;
+  store: "steam" | "epic" | "gog";
+  name: string;
+  installDir: string;
+  sizeBytes: number | null;
+  steamAppId: number | null;
+  /** Unix seconds. */
+  updatedAt: number | null;
+  /** Possible game executables, most likely first. */
+  exes: string[];
+}
+
+/** Mirror of game_tweaks.rs: per-game Windows settings. gpu: 0 Windows decides, 1 power saving, 2 high performance. */
+export interface GameTweaks {
+  gpu: 0 | 1 | 2;
+  priority: "normal" | "above_normal" | "high";
+  fsoDisabled: boolean;
+  powerPlan: boolean;
+}
+
+export const listGames = () => invoke<Game[]>("list_games");
+
+/** Adapters plus the one forced for internet traffic (null: Windows decides). */
+export interface NetworkChoice {
+  adapters: NetAdapter[];
+  preferred: string | null;
+}
+export const getNetworkChoice = () => invoke<NetworkChoice>("get_network_choice");
+export const setNetworkChoice = (name: string | null) => invoke<NetworkChoice>("set_network_choice", { name });
+export const launchGame = (id: string) => invoke<void>("launch_game", { id });
+export const openGameFolder = (id: string) => invoke<void>("open_game_folder", { id });
+export const getGameTweaks = (exe: string) => invoke<GameTweaks>("get_game_tweaks", { exe });
+export const setGameTweaks = (exe: string, tweaks: GameTweaks) => invoke<void>("set_game_tweaks", { exe, tweaks });
 export const isElevated = () => invoke<boolean>("is_elevated");
 export const getRunAsAdmin = () => invoke<boolean>("get_run_as_admin");
 export const setRunAsAdmin = (on: boolean) => invoke<void>("set_run_as_admin", { on });

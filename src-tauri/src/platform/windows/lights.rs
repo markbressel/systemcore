@@ -62,8 +62,10 @@ struct Logi {
 
 #[derive(Default)]
 struct State {
-    // Dynamic Lighting only holds the color while the LampArray object is alive.
+    // Dynamic Lighting only holds the color while the LampArray object is alive (cached by Windows device id).
     lamps: HashMap<String, LampArray>,
+    /// One listed device ("dl:<vid>:<pid>") → its LampArrays: a keyboard can register several.
+    lamp_groups: HashMap<String, Vec<String>>,
     logi: HashMap<String, Logi>,
     /// VIA keyboards: hid path + lighting channel (3 = RGB matrix, 2 = RGB light).
     via: HashMap<String, (std::ffi::CString, u8)>,
@@ -108,8 +110,11 @@ pub fn list() -> Vec<RgbDevice> {
 
 pub fn set_color(id: &str, [r, g, b]: [u8; 3]) -> Result<(), String> {
     let st = state().lock().unwrap_or_else(|e| e.into_inner());
-    if let Some(arr) = st.lamps.get(id) {
-        return arr.SetColor(Color { A: 255, R: r, G: g, B: b }).map_err(|e| e.message().to_string());
+    if let Some(keys) = st.lamp_groups.get(id) {
+        for arr in keys.iter().filter_map(|k| st.lamps.get(k)) {
+            arr.SetColor(Color { A: 255, R: r, G: g, B: b }).map_err(|e| e.message().to_string())?;
+        }
+        return Ok(());
     }
     if let Some(l) = st.logi.get(id) {
         let api = HidApi::new().map_err(|e| e.to_string())?;
@@ -163,44 +168,130 @@ pub struct Peripheral {
     pub kind: &'static str,
     pub name: String,
     pub manufacturer: Option<String>,
+    /// 0 when only known from Windows' audio devices (headsets over Bluetooth or a receiver).
     pub vendor_id: u16,
     pub product_id: u16,
-    /// Connected through a wireless receiver.
-    pub wireless: bool,
+    /// "usb" (cable), "receiver" (wireless USB receiver), "bluetooth", or "unknown".
+    pub connection: &'static str,
 }
 
-/// USB keyboards, mice and headsets with their product names (read-only enumeration, nothing is sent).
+/// Product-name words that settle the kind when a device shows several collections: gaming mice also register
+/// a keyboard (for macro buttons), some keyboards a mouse, and receivers carry both.
+const KIND_WORDS: [(&str, &[&str]); 3] = [
+    ("headset", &["headset", "headphone", "earphone", "earbud", "kraken", "arctis", "hyperx cloud", "g435", "g535", "g733", "g935", "barracuda", "blackshark", "virtuoso"]),
+    ("mouse", &["mouse", "deathadder", "viper", "basilisk", "naga", "orochi", "mamba", "cobra", "pulsefire", "rival", "aerox", "sensei", "kone", "model o", "model d", "harpoon", "dark core", "ironclaw", "scimitar", "katar", "nightsword", "g502", "g305", "g304", "g703", "g903", "g pro wireless", "superlight"]),
+    ("keyboard", &["keyboard", "blackwidow", "huntsman", "ornata", "cynosa", "apex", "alloy", "k70", "k95", "k65", "k55", "g915", "g815", "g213", "g413", "g512", "g513", "keychron"]),
+];
+
+fn kind_from_name(lower: &str) -> Option<&'static str> {
+    KIND_WORDS.iter().find(|(_, words)| words.iter().any(|w| lower.contains(w))).map(|(k, _)| *k)
+}
+
+/// Bluetooth HID shows in the device path (classic BT HID service 0x1124, Bluetooth LE HID 0x1812);
+/// a wireless receiver only in its name.
+fn connection(path: &str, lower_name: &str) -> &'static str {
+    let p = path.to_lowercase();
+    if p.contains("00001124-0000-1000-8000-00805f9b34fb") || p.contains("00001812-0000-1000-8000-00805f9b34fb") || p.contains("bthledevice") {
+        "bluetooth"
+    } else if ["receiver", "wireless", "lightspeed", "hyperspeed", "slipstream", "dongle", "2.4g", "unifying"].iter().any(|w| lower_name.contains(w)) {
+        "receiver"
+    } else {
+        "usb"
+    }
+}
+
+/// Keyboards, mice and headsets with their product names (read-only enumeration, nothing is sent): USB and
+/// Bluetooth HID, plus headsets Windows only knows as audio devices.
 pub fn peripherals() -> Vec<Peripheral> {
+    let mut out = hid_peripherals();
+    // Wireless and Bluetooth headsets often have no named HID collection: Windows' audio devices do.
+    for name in super::wmi_sources::audio_headsets() {
+        let lower = name.to_lowercase();
+        if out.iter().any(|p| p.kind == "headset" && (lower.contains(&p.name.to_lowercase()) || p.name.to_lowercase().contains(&lower))) {
+            continue;
+        }
+        let connection = if lower.contains("wireless") { "receiver" } else { "unknown" };
+        out.push(Peripheral { kind: "headset", name, manufacturer: None, vendor_id: 0, product_id: 0, connection });
+    }
+    out
+}
+
+fn hid_peripherals() -> Vec<Peripheral> {
     let Ok(api) = HidApi::new() else { return Vec::new() };
-    // One entry per physical device. Many devices expose several collections (a mouse with macro keys also
-    // looks like a keyboard), so the device's first interface decides, unless its name says otherwise.
+    // One entry per physical device. Many devices expose several collections, so a name that says what the
+    // device is wins; otherwise its first interface decides.
     let mut best: Vec<(i32, Peripheral)> = Vec::new();
     for d in api.device_list() {
+        let Some(name) = d.product_string().map(str::trim).filter(|n| !n.is_empty()) else { continue };
+        let lower = name.to_lowercase();
+        let named = kind_from_name(&lower);
         let usage_kind = match (d.usage_page(), d.usage()) {
             (0x01, 0x06) => "keyboard",
             (0x01, 0x02) => "mouse",
             (0x0B, _) => "headset",
+            // Headsets often only have consumer-control (volume) or vendor collections.
+            _ if named == Some("headset") => "headset",
             _ => continue,
         };
-        let Some(name) = d.product_string().map(str::trim).filter(|n| !n.is_empty()) else { continue };
-        let lower = name.to_lowercase();
-        let kind = ["keyboard", "mouse", "headset"].into_iter().find(|k| lower.contains(k)).unwrap_or(usage_kind);
         let p = Peripheral {
-            kind,
+            kind: named.unwrap_or(usage_kind),
             name: name.to_string(),
             manufacturer: d.manufacturer_string().map(str::trim).filter(|m| !m.is_empty() && !m.starts_with('(')).map(String::from),
             vendor_id: d.vendor_id(),
             product_id: d.product_id(),
-            wireless: ["receiver", "wireless", "lightspeed", "dongle"].iter().any(|w| lower.contains(w)),
+            connection: connection(&d.path().to_string_lossy(), &lower),
         };
         let iface = d.interface_number();
         match best.iter_mut().find(|(_, b)| b.vendor_id == p.vendor_id && b.product_id == p.product_id) {
-            Some((i, b)) if iface >= 0 && (iface < *i || *i < 0) && !lower.contains(b.kind) => *b = p,
+            Some((i, b)) if named.is_none() && iface >= 0 && (iface < *i || *i < 0) => *b = p,
             Some(_) => {}
             None => best.push((iface, p)),
         }
     }
     best.into_iter().map(|(_, p)| p).collect()
+}
+
+/// What Windows reports about input and lighting devices, for a support message. No serial numbers.
+pub fn device_report() -> String {
+    let mut lines = vec!["== HID (vid:pid page/usage interface bus | maker | product)".to_string()];
+    if let Ok(api) = HidApi::new() {
+        for d in api.device_list() {
+            lines.push(format!(
+                "{:04x}:{:04x} {:04x}/{:04x} if{} {} | {} | {}",
+                d.vendor_id(),
+                d.product_id(),
+                d.usage_page(),
+                d.usage(),
+                d.interface_number(),
+                connection(&d.path().to_string_lossy(), ""),
+                d.manufacturer_string().unwrap_or(""),
+                d.product_string().unwrap_or("")
+            ));
+        }
+    }
+    lines.push("== Dynamic Lighting".into());
+    if let Ok(infos) = LampArray::GetDeviceSelector().and_then(|s| DeviceInformation::FindAllAsyncAqsFilter(&s)?.join()) {
+        for info in &infos {
+            let detail = info.Id().and_then(|id| LampArray::FromIdAsync(&id)?.join()).map(|a| {
+                format!(
+                    "{:04x}:{:04x} kind {} lamps {} available {}",
+                    a.HardwareVendorId().unwrap_or(0),
+                    a.HardwareProductId().unwrap_or(0),
+                    a.LampArrayKind().map(|k| k.0).unwrap_or(-1),
+                    a.LampCount().unwrap_or(0),
+                    a.IsAvailable().unwrap_or(false)
+                )
+            });
+            lines.push(format!("{} | {}", info.Name().map(|n| n.to_string()).unwrap_or_default(), detail.unwrap_or_else(|e| e.message().to_string())));
+        }
+    }
+    lines.push("== Audio headsets".into());
+    lines.extend(super::wmi_sources::audio_headsets());
+    lines.push("== Listed peripherals".into());
+    lines.extend(peripherals().iter().map(|p| format!("{} | {} | {} | {:04x}:{:04x}", p.kind, p.name, p.connection, p.vendor_id, p.product_id)));
+    lines.push("== RGB devices".into());
+    lines.extend(list().iter().map(|d| format!("{} | {} | {}", d.kind, d.name, d.backend)));
+    lines.join("\n")
 }
 
 // ---- vendor modules ----
@@ -235,8 +326,17 @@ fn list_vendor_modules(st: &mut State, out: &mut Vec<RgbDevice>) {
 
 // ---- Dynamic Lighting ----
 
+/// The USB product name Windows has for a vendor/product id (the device's own name, as on the Hardware page).
+fn hid_name(api: Option<&HidApi>, vid: u16, pid: u16) -> Option<String> {
+    api?.device_list()
+        .filter(|d| d.vendor_id() == vid && d.product_id() == pid)
+        .find_map(|d| d.product_string().map(str::trim).filter(|s| !s.is_empty()).map(String::from))
+}
+
 fn list_dynamic_lighting(st: &mut State, out: &mut Vec<RgbDevice>) -> windows::core::Result<()> {
     let infos = DeviceInformation::FindAllAsyncAqsFilter(&LampArray::GetDeviceSelector()?)?.join()?;
+    let api = HidApi::new().ok();
+    st.lamp_groups.clear();
     for info in &infos {
         let key = format!("dl:{}", info.Id()?);
         let arr = match st.lamps.get(&key) {
@@ -247,10 +347,21 @@ fn list_dynamic_lighting(st: &mut State, out: &mut Vec<RgbDevice>) -> windows::c
                 a
             }
         };
+        // Windows' device name can belong to another device sharing the receiver or hub (a keyboard listed
+        // under the mouse's name), and one keyboard can register several LampArrays: name and group by the
+        // LampArray's own vendor/product id.
+        let (vid, pid) = (arr.HardwareVendorId()?, arr.HardwareProductId()?);
+        let gid = if vid == 0 { key.clone() } else { format!("dl:{vid:04x}:{pid:04x}") };
+        st.lamp_groups.entry(gid.clone()).or_default().push(key);
+        if let Some(d) = out.iter_mut().find(|d| d.id == gid) {
+            d.available |= arr.IsAvailable()?;
+            d.zones += arr.LampCount()? as u32;
+            continue;
+        }
         let kind = arr.LampArrayKind()?;
         out.push(RgbDevice {
-            id: key,
-            name: info.Name()?.to_string(),
+            id: gid,
+            name: hid_name(api.as_ref(), vid, pid).unwrap_or_else(|| info.Name().map(|n| n.to_string()).unwrap_or_default()),
             kind: match kind {
                 k if k == LampArrayKind::Keyboard => "keyboard",
                 k if k == LampArrayKind::Mouse => "mouse",
@@ -506,11 +617,22 @@ mod tests {
     }
 
     #[test]
+    fn kinds_and_connections() {
+        assert_eq!(super::kind_from_name("razer deathadder v2 x hyperspeed"), Some("mouse"));
+        assert_eq!(super::kind_from_name("g435 wireless gaming headset"), Some("headset"));
+        assert_eq!(super::kind_from_name("usb receiver"), None);
+        assert_eq!(super::connection(r"\\?\hid#{00001124-0000-1000-8000-00805f9b34fb}_vid&0002046d", "x"), "bluetooth");
+        assert_eq!(super::connection(r"\\?\hid#vid_1532&pid_00b4", "razer deathadder v2 x hyperspeed"), "receiver");
+        assert_eq!(super::connection(r"\\?\hid#vid_258a&pid_0049", "gaming keyboard"), "usb");
+    }
+
+    #[test]
     #[ignore]
     fn peripherals_probe() {
         for p in super::peripherals() {
             println!("{p:?}");
         }
+        println!("{}", super::device_report());
     }
 
     #[test]

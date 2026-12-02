@@ -19,7 +19,7 @@
 
 // Trapezoid name plate with hatched fill (banner above / plate below the memory readout).
 @mixin hatched-plate($clip) {
-  padding: 5px 30px;
+  padding: clamp(2px, 0.4cqi, 5px) clamp(12px, 2.3cqi, 30px);
   background: repeating-linear-gradient(135deg, var(--color-accent-soft) 0 3px, transparent 3px 6px), var(--color-bg-secondary);
   clip-path: $clip;
 }
@@ -73,30 +73,32 @@
     }
   }
 
+  // Everything in the middle column scales with the cockpit's width (cqi), like the dials and the frame do,
+  // so it fits inside the frame at every window size instead of pushing the temperature dials onto it.
   &__center {
     @include bare-button;
     position: relative;
     flex-direction: column;
     align-items: center;
-    gap: $space-2;
-    padding: $space-4 0;
+    gap: clamp(2px, 0.6cqi, $space-2);
+    padding: clamp(2px, 1.2cqi, $space-4) 0;
   }
 
   &__banner {
-    @include label-caps($font-sm);
+    @include label-caps(clamp(9px, 1.05cqi, $font-sm));
     @include hatched-plate(polygon(8% 0, 92% 0, 100% 100%, 0 100%));
     color: var(--color-text-primary);
   }
 
   &__big {
-    font-size: clamp(40px, 5cqi, 96px);
+    font-size: clamp(20px, 5cqi, 96px);
     line-height: 1;
   }
 
   &__bar {
     display: block;
     width: 100%;
-    height: 18px;
+    height: clamp(8px, 1.4cqi, 18px);
     padding: 2px;
     border: 1px solid var(--color-text-secondary);
     transform: skewX(-24deg);
@@ -110,7 +112,7 @@
 
   &__sub {
     font-family: $font-family-display;
-    font-size: clamp(16px, 1.6cqi, 30px);
+    font-size: clamp(11px, 1.6cqi, 30px);
     font-weight: $weight-semibold;
   }
 
@@ -118,7 +120,7 @@
     @include hatched-plate(polygon(0 0, 100% 0, 92% 100%, 8% 100%));
     color: var(--color-text-secondary);
     font-family: $font-family-display;
-    font-size: 13px;
+    font-size: clamp(9px, 1cqi, 14px);
 
     strong {
       color: var(--color-text-primary);
@@ -130,14 +132,14 @@
     position: relative;
     display: flex;
     flex-direction: column;
-    gap: $space-3;
+    gap: clamp(2px, 0.9cqi, $space-3);
   }
 
   // Coolant-style C–H dials side by side under the center display, like temp + fuel in a car.
   &__temps {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: $space-3;
+    gap: clamp(4px, 0.9cqi, $space-3);
   }
 
   &__temp {
@@ -186,7 +188,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: $space-2;
+    gap: clamp(2px, 0.6cqi, $space-2);
   }
 
   &__plate {
@@ -197,10 +199,10 @@
 
   &__arrow {
     flex: none;
-    width: 28px;
-    height: 28px;
+    width: clamp(16px, 2.15cqi, 28px);
+    height: clamp(16px, 2.15cqi, 28px);
     color: var(--color-text-secondary);
-    font-size: 22px;
+    font-size: clamp(14px, 1.7cqi, 22px);
     line-height: 1;
     cursor: pointer;
     border-radius: $radius-md;

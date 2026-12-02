@@ -6,7 +6,8 @@
 
 use serde::{Deserialize, Serialize};
 use std::ffi::c_void;
-use std::sync::OnceLock;
+use std::collections::HashMap;
+use std::sync::{Mutex, OnceLock};
 use windows::core::{s, w, BOOL, PCWSTR};
 use windows::Win32::Devices::Display::{
     DestroyPhysicalMonitors, GetMonitorBrightness, GetMonitorContrast, GetNumberOfPhysicalMonitorsFromHMONITOR, GetPhysicalMonitorsFromHMONITOR,
@@ -14,7 +15,9 @@ use windows::Win32::Devices::Display::{
 };
 use windows::Win32::Foundation::{LPARAM, RECT};
 use windows::Win32::Graphics::Gdi::{
-    CreateDCW, DeleteDC, EnumDisplayDevicesW, EnumDisplayMonitors, GetMonitorInfoW, DISPLAY_DEVICEW, HDC, HMONITOR, MONITORINFO, MONITORINFOEXW,
+    ChangeDisplaySettingsExW, CreateDCW, DeleteDC, EnumDisplayDevicesW, EnumDisplayMonitors, EnumDisplaySettingsW, GetMonitorInfoW, CDS_TEST, CDS_TYPE,
+    CDS_UPDATEREGISTRY, DEVMODEW, DISPLAY_DEVICEW, DISP_CHANGE_SUCCESSFUL, DMDFO_CENTER, DMDFO_DEFAULT, DMDFO_STRETCH, DM_DISPLAYFIXEDOUTPUT,
+    DM_DISPLAYFREQUENCY, DM_PELSHEIGHT, DM_PELSWIDTH, ENUM_CURRENT_SETTINGS, ENUM_DISPLAY_SETTINGS_MODE, HDC, HMONITOR, MONITORINFO, MONITORINFOEXW,
 };
 use windows::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryW};
 use windows::Win32::UI::ColorSystem::SetDeviceGammaRamp;
@@ -201,6 +204,124 @@ pub fn set_hardware(id: &str, brightness: Option<u32>, contrast: Option<u32>) ->
     .filter(|&ok| ok)
     .map(|_| ())
     .ok_or_else(|| "The monitor did not accept the setting (DDC/CI may be off in its menu)".into())
+}
+
+// ---- resolution, refresh rate and scaling ----
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Mode {
+    pub width: u32,
+    pub height: u32,
+    pub hz: u32,
+}
+
+#[derive(Serialize, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct Modes {
+    pub current: Mode,
+    /// Every mode the display offers, largest first.
+    pub modes: Vec<Mode>,
+    /// How a smaller-than-native picture fills the panel: "default" (driver, usually keeps the aspect ratio),
+    /// "stretch" (full panel) or "center" (no scaling).
+    pub scaling: &'static str,
+}
+
+fn known(id: &str) -> Result<Vec<u16>, String> {
+    if !monitors().iter().any(|(_, info)| device_name(info) == id) {
+        return Err("Unknown display; refresh the list".into());
+    }
+    Ok(device_wide(id))
+}
+
+fn settings(name: &[u16], which: ENUM_DISPLAY_SETTINGS_MODE) -> Option<DEVMODEW> {
+    let mut dm = DEVMODEW { dmSize: std::mem::size_of::<DEVMODEW>() as u16, ..Default::default() };
+    unsafe { EnumDisplaySettingsW(PCWSTR(name.as_ptr()), which, &mut dm) }.as_bool().then_some(dm)
+}
+
+fn scaling_name(dm: &DEVMODEW) -> &'static str {
+    match unsafe { dm.Anonymous1.Anonymous2.dmDisplayFixedOutput } {
+        DMDFO_STRETCH => "stretch",
+        DMDFO_CENTER => "center",
+        _ => "default",
+    }
+}
+
+pub fn modes(id: &str) -> Result<Modes, String> {
+    let name = known(id)?;
+    let cur = settings(&name, ENUM_CURRENT_SETTINGS).ok_or("Windows did not report this display's mode")?;
+    let mut modes: Vec<Mode> = (0..)
+        .map_while(|i| settings(&name, ENUM_DISPLAY_SETTINGS_MODE(i)))
+        .filter(|m| m.dmBitsPerPel >= 24)
+        .map(|m| Mode { width: m.dmPelsWidth, height: m.dmPelsHeight, hz: m.dmDisplayFrequency })
+        .collect();
+    modes.sort_unstable_by(|a, b| b.cmp(a));
+    modes.dedup();
+    Ok(Modes { current: Mode { width: cur.dmPelsWidth, height: cur.dmPelsHeight, hz: cur.dmDisplayFrequency }, modes, scaling: scaling_name(&cur) })
+}
+
+/// Displays with a mode change waiting for "Keep": a newer change or Keep/Revert bumps the number.
+fn pending() -> &'static Mutex<HashMap<String, u64>> {
+    static P: OnceLock<Mutex<HashMap<String, u64>>> = OnceLock::new();
+    P.get_or_init(Default::default)
+}
+
+/// Seconds a new mode stays without "Keep" before Windows' saved mode comes back (a black screen fixes itself).
+pub const REVERT_AFTER_SECS: u64 = 15;
+
+/// Switches to a mode for now (not saved). Unless `keep_mode` follows, the saved mode returns by itself.
+pub fn set_mode(id: &str, mode: Mode, scaling: &str) -> Result<(), String> {
+    let name = known(id)?;
+    let mut dm = settings(&name, ENUM_CURRENT_SETTINGS).ok_or("Windows did not report this display's mode")?;
+    dm.dmPelsWidth = mode.width;
+    dm.dmPelsHeight = mode.height;
+    dm.dmDisplayFrequency = mode.hz;
+    dm.Anonymous1.Anonymous2.dmDisplayFixedOutput = match scaling {
+        "stretch" => DMDFO_STRETCH,
+        "center" => DMDFO_CENTER,
+        _ => DMDFO_DEFAULT,
+    };
+    dm.dmFields = DM_PELSWIDTH | DM_PELSHEIGHT | DM_DISPLAYFREQUENCY | DM_DISPLAYFIXEDOUTPUT;
+    let change = |flags| unsafe { ChangeDisplaySettingsExW(PCWSTR(name.as_ptr()), Some(&dm), None, flags, None) };
+    if change(CDS_TEST) != DISP_CHANGE_SUCCESSFUL {
+        return Err("The display or graphics driver does not support this mode".into());
+    }
+    if change(CDS_TYPE(0)) != DISP_CHANGE_SUCCESSFUL {
+        return Err("Windows could not switch to this mode".into());
+    }
+    let generation = {
+        let mut p = pending().lock().unwrap_or_else(|e| e.into_inner());
+        let g = p.get(id).copied().unwrap_or(0) + 1;
+        p.insert(id.to_string(), g);
+        g
+    };
+    // Safety net when the app cannot answer (e.g. the picture is gone): revert on its own.
+    let id = id.to_string();
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_secs(REVERT_AFTER_SECS + 2));
+        if pending().lock().unwrap_or_else(|e| e.into_inner()).get(&id) == Some(&generation) {
+            let _ = revert_mode(&id);
+        }
+    });
+    Ok(())
+}
+
+/// Saves the mode set by `set_mode`, so it stays after a restart.
+pub fn keep_mode(id: &str) -> Result<(), String> {
+    let name = known(id)?;
+    let mut p = pending().lock().unwrap_or_else(|e| e.into_inner());
+    let mut dm = settings(&name, ENUM_CURRENT_SETTINGS).ok_or("Windows did not report this display's mode")?;
+    dm.dmFields = DM_PELSWIDTH | DM_PELSHEIGHT | DM_DISPLAYFREQUENCY | DM_DISPLAYFIXEDOUTPUT;
+    let r = unsafe { ChangeDisplaySettingsExW(PCWSTR(name.as_ptr()), Some(&dm), None, CDS_UPDATEREGISTRY, None) };
+    p.remove(id);
+    (r == DISP_CHANGE_SUCCESSFUL).then_some(()).ok_or_else(|| "Windows could not save this mode".into())
+}
+
+/// Back to the mode Windows has saved for this display.
+pub fn revert_mode(id: &str) -> Result<(), String> {
+    let name = known(id)?;
+    pending().lock().unwrap_or_else(|e| e.into_inner()).remove(id);
+    let r = unsafe { ChangeDisplaySettingsExW(PCWSTR(name.as_ptr()), None, None, CDS_TYPE(0), None) };
+    (r == DISP_CHANGE_SUCCESSFUL).then_some(()).ok_or_else(|| "Windows could not restore the previous mode".into())
 }
 
 // ---- NVIDIA digital vibrance (NVAPI, loaded from the driver) ----

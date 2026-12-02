@@ -12,9 +12,10 @@ pub struct GameMode {
 }
 
 impl GameMode {
-    pub fn enter(&mut self, pid: u32) {
+    /// `boost_priority` false: only the power plan (a per-game setting; its priority is Windows' own setting).
+    pub fn enter(&mut self, pid: u32, boost_priority: bool) {
         self.leave();
-        if let Some(before) = system::priority(pid).filter(|p| *p != "high") {
+        if let Some(before) = system::priority(pid).filter(|p| boost_priority && *p != "high") {
             if system::set_priority(pid, "high").is_ok() {
                 self.boosted = Some((pid, before));
             }

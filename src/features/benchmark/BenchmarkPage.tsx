@@ -7,6 +7,7 @@ import { PageContainer } from "../../components/layout/PageContainer";
 import { Gauge } from "../../components/metrics/Gauge";
 import { t } from "../../lib/i18n";
 import { useTelemetry } from "../../stores/telemetry";
+import { useHardware } from "../../stores/hardware";
 import { PHASE_SECONDS, runBenchmark, stopBenchmark, useBenchmark } from "../../stores/benchmark";
 import { GameSearch } from "./GameSearch";
 
@@ -40,6 +41,7 @@ function ScoreTile({ icon: Icon, label, score, compare, active }: { icon: typeof
 }
 
 export function BenchmarkPage() {
+  const { hardware } = useHardware();
   const b = useBenchmark();
   const { system } = useTelemetry();
   const load = b.phase === "cpu" ? system?.cpu.usagePercent.value : b.phase === "gpu" ? system?.gpus.value?.[0]?.usagePercent.value : null;
@@ -127,6 +129,8 @@ export function BenchmarkPage() {
           gpu: latest?.gpuScore ?? null,
           vramGb: gbOrNull(system?.gpus.value?.[0]?.vramTotalBytes.value),
           ramGb: gbOrNull(system?.memory.totalBytes.value),
+          cpuName: hardware?.cpu.brand ?? null,
+          gpuName: hardware?.gpus[0]?.model ?? system?.gpus.value?.[0]?.model ?? null,
         }}
       />
 
@@ -144,7 +148,7 @@ export function BenchmarkPage() {
               { label: "GPU", color: "var(--color-chart-gpu)", data: b.gpuTemp },
             ]}
           />
-          {b.cpuTemp.every((x) => x == null) && <p className="page__note">{t("CPU temperature needs LibreHardwareMonitor running; GPU temperature is NVIDIA-only for now.")}</p>}
+          {b.cpuTemp.every((x) => x == null) && <p className="page__note">{t("CPU temperature needs SystemCore running as administrator (Ryzen) or LibreHardwareMonitor (Intel); GPU temperature needs a driver that reports it.")}</p>}
         </HardwareCard>
       )}
 

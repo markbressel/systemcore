@@ -5,9 +5,10 @@ import { EmptyState } from "../../components/feedback/States";
 import { HardwareCard } from "../../components/hardware/HardwareCard";
 import { PageContainer } from "../../components/layout/PageContainer";
 import { formatRate } from "../../lib/format";
-import { getHistory } from "../../lib/tauri";
+import { getHistory, getHistoryFpsApps } from "../../lib/tauri";
 import { t } from "../../lib/i18n";
 import { useJournal } from "../../stores/journal";
+import { changeText } from "./changes";
 import type { HistoryPoint } from "../../types/telemetry";
 
 const RANGES = [
@@ -40,17 +41,23 @@ export function HistoryPage() {
   const { sessions, changes } = useJournal();
   const [minutes, setMinutes] = useState(60);
   const [points, setPoints] = useState<HistoryPoint[] | null>(null);
+  // Frame rate of one app (process name), or null for whatever was in front.
+  const [fpsApp, setFpsApp] = useState<string | null>(null);
+  const [fpsApps, setFpsApps] = useState<string[]>([]);
 
   useEffect(() => {
     let alive = true;
-    const load = () => getHistory(minutes).then((p) => alive && setPoints(p)).catch(() => alive && setPoints([]));
+    const load = () => {
+      getHistory(minutes, fpsApp).then((p) => alive && setPoints(p)).catch(() => alive && setPoints([]));
+      getHistoryFpsApps(minutes).then((a) => alive && setFpsApps(a)).catch(() => {});
+    };
     void load();
     const id = setInterval(load, REFRESH_MS);
     return () => {
       alive = false;
       clearInterval(id);
     };
-  }, [minutes]);
+  }, [minutes, fpsApp]);
 
   const col = (k: keyof HistoryPoint) => (points ?? []).map((p) => p[k]);
   const has = (k: keyof HistoryPoint) => (points ?? []).some((p) => p[k] != null);
@@ -84,7 +91,7 @@ export function HistoryPage() {
         <div className="history">
           <HardwareCard title={t("Load")} icon={Cpu}>
             <PerformanceChart
-              {...common}
+              {...common} name={t("Load")}
               max={100}
               format={pct}
               series={[
@@ -95,7 +102,7 @@ export function HistoryPage() {
           </HardwareCard>
           <HardwareCard title={t("Temperatures")} icon={Thermometer} aside={<span className="history__note">{t("Peak per interval")}</span>}>
             <PerformanceChart
-              {...common}
+              {...common} name={t("Temperatures")}
               format={(v) => `${v.toFixed(0)}°C`}
               series={[
                 { label: "CPU", color: "var(--color-chart-cpu)", data: col("cpuTemp") },
@@ -104,11 +111,11 @@ export function HistoryPage() {
             />
           </HardwareCard>
           <HardwareCard title={t("Memory")} icon={MemoryStick}>
-            <PerformanceChart {...common} max={100} format={pct} series={[{ label: "RAM", color: "var(--color-chart-memory)", data: col("ram") }]} />
+            <PerformanceChart {...common} name={t("Memory")} max={100} format={pct} series={[{ label: "RAM", color: "var(--color-chart-memory)", data: col("ram") }]} />
           </HardwareCard>
           <HardwareCard title={t("Network")} icon={Network}>
             <PerformanceChart
-              {...common}
+              {...common} name={t("Network")}
               format={formatRate}
               series={[
                 { label: t("Download"), color: "var(--color-chart-download)", data: col("rx") },
@@ -117,11 +124,20 @@ export function HistoryPage() {
             />
           </HardwareCard>
           <HardwareCard title="Ping" icon={Activity}>
-            <PerformanceChart {...common} format={(v) => `${v.toFixed(0)} ms`} series={[{ label: "Ping", color: "var(--color-accent)", data: col("ping") }]} />
+            <PerformanceChart {...common} name={"Ping"} format={(v) => `${v.toFixed(0)} ms`} series={[{ label: "Ping", color: "var(--color-accent)", data: col("ping") }]} />
           </HardwareCard>
-          {has("fps") && (
+          {(has("fps") || fpsApps.length > 0) && (
             <HardwareCard title={t("Frame rate")} icon={Gauge} aside={<span className="history__note">{t("Foreground app")}</span>}>
-              <PerformanceChart {...common} format={(v) => `${v.toFixed(0)} fps`} series={[{ label: "FPS", color: "var(--color-accent)", data: col("fps") }]} />
+              {fpsApps.length > 0 && (
+                <div className="tabs history__apps" role="tablist" aria-label={t("Which app's frame rate")}>
+                  {[null, ...(fpsApp && !fpsApps.includes(fpsApp) ? [fpsApp, ...fpsApps] : fpsApps)].map((a) => (
+                    <button key={a ?? ""} type="button" role="tab" aria-selected={fpsApp === a} className={`tabs__tab${fpsApp === a ? " tabs__tab--active" : ""}`} onClick={() => setFpsApp(a)}>
+                      {a == null ? t("All apps") : a.replace(/\.exe$/i, "")}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <PerformanceChart {...common} name={t("Frame rate")} format={(v) => `${v.toFixed(0)} fps`} series={[{ label: "FPS", color: "var(--color-accent)", data: col("fps") }]} />
             </HardwareCard>
           )}
         </div>
@@ -170,7 +186,7 @@ export function HistoryPage() {
             {changes.map((c, i) => (
               <li key={`${c.at}-${i}`} className={`change-log__item change-log__item--${c.kind}`}>
                 <span className="change-log__time">{new Date(c.at).toLocaleString()}</span>
-                {c.text}
+                {changeText(c)}
               </li>
             ))}
           </ul>

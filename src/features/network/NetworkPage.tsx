@@ -9,6 +9,7 @@ import { MetricValue } from "../../components/metrics/MetricValue";
 import { formatBytes, formatRate, rateParts } from "../../lib/format";
 import { t } from "../../lib/i18n";
 import { useTelemetry } from "../../stores/telemetry";
+import { InternetChoice } from "./InternetChoice";
 
 const STATE: Record<string, [Tone, string]> = {
   Up: ["success", "Connected"],
@@ -40,6 +41,7 @@ export function NetworkPage() {
 
   return (
     <PageContainer title={t("Network")} subtitle={t("Throughput calculated from cumulative adapter byte counters")}>
+      <InternetChoice />
       <HardwareCard title={t("All adapters")} icon={Network}>
         <div className="readout">
           <div>

@@ -5,13 +5,16 @@
 ; for administrator rights itself. Skipped when PawnIO is already installed. Declining it only disables
 ; those features. PawnIO stays installed on uninstall: other hardware tools may use it too.
 !macro NSIS_HOOK_POSTINSTALL
+  ; Same check as the app (pawnio::installed): the driver service is registered.
   SetRegView 64
-  ReadRegStr $0 HKLM "SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\PawnIO" "DisplayVersion"
+  ReadRegStr $0 HKLM "SYSTEM\CurrentControlSet\Services\PawnIO" "ImagePath"
   SetRegView lastused
   ${If} $0 == ""
     DetailPrint "Installing the PawnIO hardware driver..."
-    ExecWait '"$INSTDIR\pawnio\PawnIO_setup.exe" -install -silent' $1
-    DetailPrint "PawnIO setup finished ($1)"
+    ; Not ExecWait: the setup requires administrator and CreateProcess cannot elevate (error 740) from
+    ; this per-user installer, so it silently never ran. ShellExecute "runas" shows the UAC prompt.
+    ExecShellWait "runas" "$INSTDIR\pawnio\PawnIO_setup.exe" "-install -silent" SW_HIDE
+    DetailPrint "PawnIO setup finished"
   ${EndIf}
 !macroend
 

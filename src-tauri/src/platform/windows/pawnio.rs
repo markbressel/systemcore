@@ -8,7 +8,7 @@ use std::sync::{Mutex, OnceLock};
 use windows::core::{w, PCWSTR};
 use windows::Win32::Foundation::{CloseHandle, GENERIC_READ, GENERIC_WRITE, HANDLE, WAIT_ABANDONED, WAIT_OBJECT_0};
 use windows::Win32::Storage::FileSystem::{CreateFileW, FILE_FLAGS_AND_ATTRIBUTES, FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE, OPEN_EXISTING};
-use windows::Win32::System::Threading::{CreateMutexW, ReleaseMutex, WaitForSingleObject};
+use windows::Win32::System::Threading::{CreateMutexW, OpenMutexW, ReleaseMutex, WaitForSingleObject, MUTEX_MODIFY_STATE, SYNCHRONIZATION_SYNCHRONIZE};
 use windows::Win32::System::IO::DeviceIoControl;
 
 static SMBUS_PIIX4: &[u8] = include_bytes!("../../../resources/pawnio/SmbusPIIX4.bin");
@@ -89,7 +89,11 @@ struct GlobalLock(HANDLE);
 
 impl GlobalLock {
     fn take(name: PCWSTR) -> Option<Self> {
-        let h = unsafe { CreateMutexW(None, false, name) }.ok()?;
+        // A lock created by a vendor service (e.g. Gigabyte RGB Fusion) may refuse CreateMutexW's full access:
+        // open it with just the rights we use.
+        let h = unsafe { CreateMutexW(None, false, name) }
+            .or_else(|_| unsafe { OpenMutexW(SYNCHRONIZATION_SYNCHRONIZE | MUTEX_MODIFY_STATE, false, name) })
+            .ok()?;
         let r = unsafe { WaitForSingleObject(h, 1000) };
         if r == WAIT_OBJECT_0 || r == WAIT_ABANDONED {
             Some(GlobalLock(h))

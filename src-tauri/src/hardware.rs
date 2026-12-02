@@ -1,9 +1,9 @@
 //! One-shot hardware inventory. Every field is optional: unknown stays unknown, never invented.
 //! Serial numbers and UUIDs are intentionally not collected.
 
-use crate::platform::windows::wmi_sources::{self, MemoryModule};
+use crate::platform::windows::wmi_sources::{self, smbios_text, MemoryModule, NetAdapter};
 use serde::Serialize;
-use sysinfo::{CpuRefreshKind, Gpus, MemoryRefreshKind, Motherboard, Networks, Product, RefreshKind, System};
+use sysinfo::{CpuRefreshKind, Gpus, MemoryRefreshKind, Motherboard, Product, RefreshKind, System};
 
 #[derive(Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
@@ -17,7 +17,8 @@ pub struct HardwareInfo {
     pub gpus: Vec<GpuInfo>,
     /// "Name · driver version" per display adapter.
     pub gpu_drivers: Vec<String>,
-    pub network_adapters: Vec<AdapterInfo>,
+    /// Empty when Windows' network adapter list (WMI) cannot be read.
+    pub network_adapters: Vec<NetAdapter>,
 }
 
 #[derive(Serialize, Clone)]
@@ -56,13 +57,6 @@ pub struct GpuInfo {
     pub vram_total_bytes: Option<u64>,
 }
 
-#[derive(Serialize, Clone)]
-#[serde(rename_all = "camelCase")]
-pub struct AdapterInfo {
-    pub name: String,
-    pub mac: String,
-}
-
 fn non_empty(s: &str) -> Option<String> {
     let t = s.trim();
     (!t.is_empty()).then(|| t.to_owned())
@@ -95,14 +89,14 @@ pub fn collect() -> HardwareInfo {
             host_name: System::host_name().ok(),
         },
         motherboard: BoardInfo {
-            vendor: board.as_ref().and_then(|b| b.vendor_name()),
-            name: board.as_ref().and_then(|b| b.name()),
-            version: board.as_ref().and_then(|b| b.version()),
+            vendor: smbios_text(board.as_ref().and_then(|b| b.vendor_name())),
+            name: smbios_text(board.as_ref().and_then(|b| b.name())),
+            version: smbios_text(board.as_ref().and_then(|b| b.version())),
         },
         system: BoardInfo {
-            vendor: Product::vendor_name().ok(),
-            name: Product::name().ok(),
-            version: Product::version().ok(),
+            vendor: smbios_text(Product::vendor_name().ok()),
+            name: smbios_text(Product::name().ok()),
+            version: smbios_text(Product::version().ok()),
         },
         gpus: Gpus::new_with_refreshed_list()
             .map(|g| {
@@ -115,15 +109,6 @@ pub fn collect() -> HardwareInfo {
                     .collect()
             })
             .unwrap_or_default(),
-        network_adapters: Networks::new_with_refreshed_list()
-            .map(|n| {
-                let mut v: Vec<_> = n
-                    .iter()
-                    .map(|(name, d)| AdapterInfo { name: name.to_string_lossy().into_owned(), mac: d.mac_address().to_string() })
-                    .collect();
-                v.sort_by(|a, b| a.name.cmp(&b.name));
-                v
-            })
-            .unwrap_or_default(),
+        network_adapters: wmi_sources::network_adapters().unwrap_or_default(),
     }
 }

@@ -198,3 +198,88 @@
     line-height: 1.7;
   }
 }
+
+// Progress bar with its percentage; linear transition matches the 200 ms measurement ticks.
+.speedtest__progress {
+  display: flex;
+  align-items: center;
+  gap: $space-3;
+}
+
+.speedtest__bar {
+  flex: 1;
+
+  .metric-indicator__fill {
+    transition: width 0.25s linear;
+  }
+}
+
+.speedtest__percent {
+  @include mono-num;
+  min-width: 4ch;
+  color: var(--color-text-secondary);
+  font-size: $font-sm;
+  text-align: right;
+}
+
+// Game requirements: fixed column widths the user can drag; thin lines between the columns.
+.game-search__table {
+  table-layout: fixed;
+  width: 100%;
+
+  // Requirement texts are long ("GTX 1060 or RX 580"): wrap them whole instead of cutting them off.
+  th,
+  td {
+    overflow: visible;
+    overflow-wrap: anywhere;
+    white-space: normal;
+    text-overflow: clip;
+    vertical-align: top;
+  }
+
+  td {
+    height: auto;
+    padding: $space-2 $space-3;
+  }
+
+  th + th,
+  td + td {
+    border-left: 1px solid var(--color-border-subtle);
+  }
+
+  th {
+    position: relative;
+  }
+}
+
+// The grip on a column's right edge: a thin line that lights up when grabbed.
+.col-resizer {
+  position: absolute;
+  top: 0;
+  right: -4px;
+  bottom: 0;
+  z-index: 1;
+  width: 8px;
+  cursor: col-resize;
+  touch-action: none;
+
+  &::after {
+    content: "";
+    position: absolute;
+    top: 20%;
+    bottom: 20%;
+    left: 3px;
+    width: 2px;
+    border-radius: 1px;
+    background: var(--color-border);
+    transition: background 0.15s ease;
+  }
+
+  &:hover::after,
+  &:focus-visible::after,
+  &:active::after {
+    top: 0;
+    bottom: 0;
+    background: var(--color-accent);
+  }
+}

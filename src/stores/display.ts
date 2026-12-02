@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { listDisplays, setDisplayColor } from "../lib/tauri";
+import { listDisplays, setColorFilter, setDisplayColor, setDisplayHardware } from "../lib/tauri";
 import type { DisplayInfo } from "../types/telemetry";
 import { getSettings, subscribeSettings, type ColorAdjust, type GameProfile } from "./settings";
 import { telemetrySnapshot } from "./telemetry";
@@ -11,9 +11,11 @@ interface DisplayState {
   /** Game profile applied right now (exe), or null for the desktop settings. */
   active: string | null;
   error: string | null;
+  /** "Hold to compare": everything off for a moment, to see the original picture. */
+  comparing: boolean;
 }
 
-let state: DisplayState = { displays: null, active: null, error: null };
+let state: DisplayState = { displays: null, active: null, error: null, comparing: false };
 const listeners = new Set<() => void>();
 const set = (patch: Partial<DisplayState>) => {
   state = { ...state, ...patch };
@@ -47,6 +49,34 @@ export function colorFor(id: string, profile: GameProfile | null): ColorAdjust {
   return { ...c, vibrance: c.vibrance ?? baseline.get(id) ?? null };
 }
 
+let lastFilter = JSON.stringify({ saturation: 1, vision: "none", strength: 1 });
+
+/** Hold to compare: the original picture while held, the settings back on release. */
+export function setComparing(on: boolean) {
+  if (state.comparing === on) return;
+  set({ comparing: on });
+  void applyDisplays();
+}
+
+// The monitor's own backlight over DDC/CI takes tens of milliseconds per write: dragging a slider queued
+// every step. One write in flight per display, then only the newest value.
+const hwPending = new Map<string, { brightness: number | null; contrast: number | null }>();
+const hwBusy = new Set<string>();
+export async function setHardware(id: string, brightness: number | null, contrast: number | null) {
+  const prev = hwPending.get(id);
+  hwPending.set(id, { brightness: brightness ?? prev?.brightness ?? null, contrast: contrast ?? prev?.contrast ?? null });
+  if (hwBusy.has(id)) return;
+  hwBusy.add(id);
+  try {
+    for (let next = hwPending.get(id); next; next = hwPending.get(id)) {
+      hwPending.delete(id);
+      await setDisplayHardware(id, next.brightness, next.contrast).catch(() => {});
+    }
+  } finally {
+    hwBusy.delete(id);
+  }
+}
+
 // Sliders fire on every step: one write in flight, then only the newest state.
 let writing = false;
 let queued = false;
@@ -59,7 +89,20 @@ export async function applyDisplays() {
   const profile = currentProfile();
   let error: string | null = null;
   for (const d of state.displays ?? []) {
-    await setDisplayColor(d.id, colorFor(d.id, profile)).catch((e) => (error = `${d.name}: ${String(e)}`));
+    const color = state.comparing ? { ...NEUTRAL, vibrance: baseline.get(d.id) ?? null } : colorFor(d.id, profile);
+    await setDisplayColor(d.id, color).catch((e) => (error = `${d.name}: ${String(e)}`));
+  }
+  // Saturation and color-vision correction: one matrix for every screen, written only when it changes.
+  const { display } = getSettings();
+  const filter = state.comparing
+    ? { saturation: 1, vision: "none", strength: 0 }
+    : { saturation: profile?.color.saturation ?? display.saturation, vision: display.vision.mode, strength: display.vision.strength };
+  const key = JSON.stringify(filter);
+  if (key !== lastFilter) {
+    await setColorFilter(filter).then(
+      () => (lastFilter = key),
+      (e) => (error ??= String(e)),
+    );
   }
   set({ active: profile?.exe ?? null, error });
   writing = false;

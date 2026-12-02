@@ -1,7 +1,8 @@
 import { getVersion } from "@tauri-apps/api/app";
-import { Check, CircuitBoard, ClipboardCopy, Cpu, FileDown, MemoryStick, Monitor, MonitorCog, Network } from "lucide-react";
+import { Bluetooth, Cable, Check, CircuitBoard, ClipboardCopy, Cpu, FileDown, MemoryStick, Monitor, MonitorCog, Network, Smartphone, Wifi } from "lucide-react";
 import { useState } from "react";
 import { EmptyState, ErrorState, LoadingState } from "../../components/feedback/States";
+import { StatusBadge } from "../../components/feedback/StatusBadge";
 import { HardwareCard } from "../../components/hardware/HardwareCard";
 import { PageContainer } from "../../components/layout/PageContainer";
 import { StatList } from "../../components/metrics/StatList";
@@ -11,6 +12,41 @@ import { saveReport } from "../../lib/tauri";
 import { useHardware } from "../../stores/hardware";
 import { useTelemetry } from "../../stores/telemetry";
 import { specReport } from "./report";
+import type { NetAdapter } from "../../types/telemetry";
+
+export const KINDS: Record<NetAdapter["kind"], { label: string; icon: typeof Wifi }> = {
+  ethernet: { label: "Ethernet (cable)", icon: Cable },
+  wifi: { label: "Wi-Fi", icon: Wifi },
+  bluetooth: { label: "Bluetooth", icon: Bluetooth },
+  mobile: { label: "Mobile network", icon: Smartphone },
+  other: { label: "Other", icon: Network },
+};
+
+const linkSpeed = (bps: number) => (bps >= 1e9 ? `${+(bps / 1e9).toFixed(1)} Gbps` : `${Math.round(bps / 1e6)} Mbps`);
+
+function Adapter({ a }: { a: NetAdapter }) {
+  const { label, icon: Icon } = KINDS[a.kind];
+  return (
+    <li className={`net-adapter${a.internet ? " net-adapter--internet" : ""}`}>
+      <Icon className="net-adapter__icon" aria-hidden="true" />
+      <div className="net-adapter__text">
+        <div className="net-adapter__name">
+          {a.name}
+          <span className="net-adapter__kind">
+            {t(label)}
+            {a.virtualAdapter && ` · ${t("virtual")}`}
+          </span>
+        </div>
+        {a.description && <div className="net-adapter__desc">{a.description}</div>}
+        <div className="net-adapter__mac u-mono">{a.mac}</div>
+      </div>
+      <div className="net-adapter__state">
+        {a.internet ? <StatusBadge tone="success">{t("Internet")}</StatusBadge> : a.connected ? <StatusBadge tone="info">{t("Connected")}</StatusBadge> : <StatusBadge tone="neutral">{t("Not connected")}</StatusBadge>}
+        {a.speedBps != null && <span className="net-adapter__speed u-mono">{linkSpeed(a.speedBps)}</span>}
+      </div>
+    </li>
+  );
+}
 
 export function HardwarePage() {
   const { hardware: hw, error } = useHardware();
@@ -18,6 +54,7 @@ export function HardwarePage() {
   const [done, setDone] = useState<{ text: string; failed: boolean } | null>(null);
   if (error) return <ErrorState message={t(error)} />;
   if (!hw) return <LoadingState label={t("Reading hardware inventory…")} />;
+  const internet = hw.networkAdapters.find((a) => a.internet);
 
   const report = async () => specReport(hw, disks, await getVersion().catch(() => null));
   const act = (f: () => Promise<string>) =>
@@ -64,7 +101,8 @@ export function HardwarePage() {
               [t("Manufacturer"), hw.system.vendor],
               [t("Model"), hw.system.name],
               [t("Motherboard"), [hw.motherboard.vendor, hw.motherboard.name].filter(Boolean).join(" ") || null],
-              [t("Board revision"), hw.motherboard.version],
+              // Many boards leave the revision empty: no row rather than an empty one.
+              ...(hw.motherboard.version ? [[t("Board revision"), hw.motherboard.version] as [string, string]] : []),
               [t("Installed memory"), hw.memoryTotalBytes != null ? formatBytes(hw.memoryTotalBytes, 0) : null],
             ]}
           />
@@ -115,8 +153,16 @@ export function HardwarePage() {
             ]}
           />
         </HardwareCard>
-        <HardwareCard title={t("Network adapters")} icon={Network} aside={<span>{t("{n} interfaces", { n: hw.networkAdapters.length })}</span>}>
-          <StatList single items={hw.networkAdapters.map((a) => [a.name, <span className="u-mono">{a.mac}</span>])} />
+        <HardwareCard title={t("Network adapters")} icon={Network} aside={<span>{internet ? t("Internet via {kind}", { kind: t(KINDS[internet.kind].label) }) : t("No internet connection")}</span>}>
+          {hw.networkAdapters.length === 0 ? (
+            <EmptyState compact>{t("Windows reported no network adapters.")}</EmptyState>
+          ) : (
+            <ul className="net-adapters">
+              {hw.networkAdapters.map((a) => (
+                <Adapter key={a.name} a={a} />
+              ))}
+            </ul>
+          )}
         </HardwareCard>
       </div>
     </PageContainer>

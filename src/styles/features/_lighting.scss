@@ -277,6 +277,11 @@
     content: "RGB";
   }
 
+  // My PC lights every part for show: no "RGB found" badge there.
+  .lighting__scene--preview &--rgb &__label::after {
+    content: none;
+  }
+
   &:not(&--rgb):not(&--case) &__label {
     color: rgb(255 255 255 / 0.6);
   }
@@ -355,4 +360,223 @@
   padding-left: $space-4;
   color: var(--color-text-secondary);
   font-size: $font-sm;
+}
+
+// "Your PC's layout": cooler and fan editor above the 3D view.
+.pc-layout {
+  display: flex;
+  flex-direction: column;
+  gap: $space-5;
+  margin-top: $space-3;
+
+  &__group {
+    display: flex;
+    flex-direction: column;
+    gap: $space-2;
+  }
+
+  &__title {
+    @include label-caps;
+    display: flex;
+    align-items: center;
+    gap: $space-2;
+    margin: 0 0 $space-1;
+
+    svg {
+      width: 14px;
+      height: 14px;
+      color: var(--color-accent);
+    }
+  }
+
+  &__row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: $space-2 $space-3;
+    color: var(--color-text-secondary);
+    font-size: $font-sm;
+  }
+
+  &__count .tabs__tab {
+    min-width: 36px;
+    justify-content: center;
+  }
+
+  &__taken {
+    display: inline-flex;
+    align-items: center;
+    gap: $space-1;
+    color: var(--color-accent);
+    font-size: $font-sm;
+
+    svg {
+      width: 14px;
+      height: 14px;
+    }
+  }
+
+  &__reset {
+    align-self: flex-start;
+  }
+}
+
+// Case style cards with a tiny drawing of each style.
+.pc-layout__cases {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: $space-2;
+}
+
+.pc-layout__choice .tabs__tab {
+  min-width: 36px;
+  justify-content: center;
+}
+
+.pc-case {
+  @include hover-transition(border-color, background);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 2px $space-2;
+  padding: $space-2;
+  border: 1px solid var(--color-border);
+  border-radius: $radius-md;
+  color: var(--color-text-primary);
+  text-align: left;
+  background: var(--color-bg-secondary);
+  cursor: pointer;
+
+  &:hover { border-color: var(--color-accent); }
+
+  &--active {
+    border-color: var(--color-accent);
+    background: color-mix(in srgb, var(--color-accent) 12%, var(--color-bg-secondary));
+  }
+
+  &__name {
+    font-size: $font-sm;
+    font-weight: $weight-semibold;
+  }
+
+  &__hint {
+    grid-column: 2;
+    color: var(--color-text-muted);
+    font-size: $font-xs;
+    line-height: 1.35;
+  }
+
+  // Front view of the case: frame, and what the front is made of.
+  &__icon {
+    grid-row: span 2;
+    width: 22px;
+    height: 32px;
+    border: 2px solid var(--color-text-secondary);
+    border-radius: 3px;
+    background: color-mix(in srgb, #9fb4c8 25%, transparent);
+
+    &--airflow {
+      background: radial-gradient(circle, var(--color-text-muted) 1px, transparent 1.5px) 0 0 / 4px 4px;
+    }
+
+    // Corner glass: the front and side edges are light, like the glass meeting without a pillar.
+    &--panoramic {
+      border-left-color: #b9cbdc;
+      border-top-color: #b9cbdc;
+      background: linear-gradient(135deg, color-mix(in srgb, #9fb4c8 55%, transparent), color-mix(in srgb, #9fb4c8 15%, transparent));
+    }
+
+    &--open {
+      border-style: dashed;
+      background: none;
+    }
+  }
+}
+
+.pc-layout__sub {
+  color: var(--color-text-muted);
+  font-size: $font-xs;
+}
+
+// Case size drawings: the same 22 px wide outline at each size's height.
+.pc-case__size {
+  grid-row: span 2;
+  align-self: center;
+  justify-self: center;
+  width: 20px;
+  border: 2px solid var(--color-text-secondary);
+  border-radius: 3px;
+  background: color-mix(in srgb, #9fb4c8 25%, transparent);
+
+  &--itx { height: 18px; width: 16px; }
+  &--matx { height: 24px; }
+  &--mid { height: 30px; }
+  &--full { height: 36px; width: 22px; }
+}
+
+// My PC: the 3D view and the editor fit the window at any size. Wide: side by side, both as tall as the window,
+// the editor scrolling in place. Narrow: the 3D view stays pinned on top while the editor scrolls below it.
+.lighting--config {
+  --stage-h: clamp(340px, calc(100vh - 230px), 820px);
+  grid-template-columns: minmax(0, 1fr) clamp(300px, 32vw, 440px);
+  align-items: start;
+
+  .lighting__view {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    height: var(--stage-h);
+  }
+
+  .lighting__scene {
+    min-height: 0;
+  }
+
+  .lighting__side {
+    max-height: var(--stage-h);
+    overflow: hidden;
+  }
+
+  .lighting__scroll {
+    display: flex;
+    flex-direction: column;
+    gap: $space-4;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    // Room for the scrollbar, so it does not sit on the controls.
+    margin-right: -$space-3;
+    padding-right: $space-3;
+  }
+
+  @include below($bp-compact) {
+    --stage-h: clamp(240px, 42vh, 420px);
+    grid-template-columns: minmax(0, 1fr);
+
+    .lighting__side,
+    .lighting__scroll {
+      max-height: none;
+      overflow: visible;
+    }
+  }
+}
+
+// The editor adapts to its own width, wherever it sits.
+.pc-layout {
+  container-type: inline-size;
+}
+
+@container (max-width: 340px) {
+  .pc-case__hint { display: none; }
+}
+
+@container (min-width: 600px) {
+  .pc-layout__cases { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+.lighting__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $space-2;
 }

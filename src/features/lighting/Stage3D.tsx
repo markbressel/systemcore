@@ -14,9 +14,11 @@ interface Props {
   stageRef?: RefObject<Stage | null>;
   /** Guide hotspot text per part id (and "case" for the closed PC). */
   labels: Record<string, string>;
+  /** Preview of the user's build (My PC): parts are lit for show, not because RGB was found. */
+  preview?: boolean;
 }
 
-export function Stage3D({ build, colors, selected, onSelect, onOpen, stageRef, labels }: Props) {
+export function Stage3D({ build, colors, selected, onSelect, onOpen, stageRef, labels, preview }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const stage = useRef<Stage | null>(null);
   const events = useRef({ onSelect, onOpen });
@@ -27,7 +29,7 @@ export function Stage3D({ build, colors, selected, onSelect, onOpen, stageRef, l
       onPick: (p) => events.current.onSelect(p),
       onOpen: (o) => events.current.onOpen?.(o),
       labels,
-      rgbText: t("RGB found"),
+      rgbText: preview ? t("part of your PC") : t("RGB found"),
       noRgbText: t("no RGB found"),
     });
     stage.current = s;
@@ -43,5 +45,5 @@ export function Stage3D({ build, colors, selected, onSelect, onOpen, stageRef, l
 
   useEffect(() => stage.current?.paint(colors, selected), [colors, selected, build]);
 
-  return <div ref={host} className="lighting__scene" role="img" aria-label={t("3D view. Drag to rotate, scroll to zoom, click a lit part to change its color.")} />;
+  return <div ref={host} className={`lighting__scene${preview ? " lighting__scene--preview" : ""}`} role="img" aria-label={t("3D view. Drag to rotate, scroll to zoom, click a lit part to change its color.")} />;
 }

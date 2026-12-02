@@ -145,6 +145,8 @@ export interface Stage {
   focus(part: string): void;
   /** Lift mode: put the lifted part back. */
   release(): void;
+  /** Lift mode with a panel: take the side panel off (no part lifted). */
+  open(): void;
   /** Lift mode: put everything back (and close the case). */
   close(): void;
   dispose(): void;
@@ -226,7 +228,7 @@ export function createStage(host: HTMLElement, build: (k: Kit) => View, events: 
   const bloomComposer = new EffectComposer(renderer);
   bloomComposer.renderToScreen = false;
   bloomComposer.addPass(new RenderPass(scene, camera));
-  bloomComposer.addPass(new UnrealBloomPass(new THREE.Vector2(1, 1), 1.15, 0.55, 0));
+  bloomComposer.addPass(new UnrealBloomPass(new THREE.Vector2(1, 1), 0.65, 0.4, 0));
   const composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
   const mix = new ShaderPass(
@@ -351,15 +353,19 @@ export function createStage(host: HTMLElement, build: (k: Kit) => View, events: 
   let selected: string | null = null;
   let hover: string | null = null;
   const paint = () => {
+    // Every lit part also lights the inside of the case; with many lit at once (My PC lights them all)
+    // the spill adds up, so each part's share shrinks.
+    const lit = [...kit.parts.keys()].filter((id) => colors[id]).length;
+    const spill = 14 * Math.min(1, 2 / Math.max(1, lit));
     for (const [id, p] of kit.parts) {
       const c = colors[id];
-      const k = c ? (id === selected ? 3.4 : id === hover ? 2.8 : 2.2) : 1;
+      const k = c ? (id === selected ? 1.9 : id === hover ? 1.6 : 1.25) : 1;
       for (const m of p.glows) {
         m.emissive.set(c ?? UNLIT);
         m.emissiveIntensity = k;
       }
       p.light.color.set(c ?? 0x000000);
-      p.light.intensity = c ? k * 40 : 0;
+      p.light.intensity = c ? k * spill : 0;
     }
     for (const [id, b] of spots) {
       if (id === "case") continue;
@@ -505,6 +511,9 @@ export function createStage(host: HTMLElement, build: (k: Kit) => View, events: 
       paint();
     },
     focus: lift,
+    open() {
+      if (td && panel) setOpen(true);
+    },
     release,
     close() {
       if (!td) return;

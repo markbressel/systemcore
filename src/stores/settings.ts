@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from "react";
 import { launchedAtLogin, onOverlayChanged, setOverlay, setPrefs, showMain } from "../lib/tauri";
 import type { Corner } from "../features/overlay/placement";
+import { DEFAULT_LAYOUT, normalizeLayout, type PcLayout } from "../features/lighting/layout";
 import { setLanguage, systemLanguage, type Language } from "../lib/i18n";
 
 export type OverlayRow = "fps" | "cpu" | "gpu" | "ram" | "net" | "limit";
@@ -66,6 +67,8 @@ export interface LightingSettings {
   followAccent: boolean;
   /** Manual color per device id (#rrggbb), used while followAccent is off. */
   colors: Record<string, string>;
+  /** The user's cooler and fan layout, for the 3D PC. */
+  pc: PcLayout;
 }
 
 /** Picture adjustment (gamma ramp + NVIDIA vibrance). Neutral: 0, 0, 1, 6500, null. */
@@ -76,6 +79,18 @@ export interface ColorAdjust {
   temperature: number;
   /** NVIDIA vibrance level; null keeps the driver's own setting. */
   vibrance: number | null;
+  /** Game profiles only: screen saturation while the game is in front (1 = unchanged); absent = the desktop's. */
+  saturation?: number;
+}
+
+export type VisionMode = "none" | "protan" | "deutan" | "tritan";
+
+/** Color-vision correction for every screen; when locked, neither Reset nor game profiles touch it. */
+export interface VisionSettings {
+  mode: VisionMode;
+  /** 0..1 */
+  strength: number;
+  locked: boolean;
 }
 
 export interface GameProfile {
@@ -90,6 +105,9 @@ export interface DisplaySettings {
   profiles: GameProfile[];
   /** Apply a game's profile while it is in front. */
   autoProfiles: boolean;
+  /** Screen saturation on the desktop, every display (0..2, 1 = unchanged). */
+  saturation: number;
+  vision: VisionSettings;
 }
 
 export interface Settings {
@@ -103,8 +121,8 @@ export interface Settings {
 
 const KEY = "systemcore.settings";
 const DEFAULTS: Settings = {
-  display: { monitors: {}, profiles: [], autoProfiles: true },
-  lighting: { followAccent: false, colors: {} },
+  display: { monitors: {}, profiles: [], autoProfiles: true, saturation: 1, vision: { mode: "none", strength: 1, locked: false } },
+  lighting: { followAccent: false, colors: {}, pc: DEFAULT_LAYOUT },
   overlay: {
     corner: "top-right",
     freeMove: false,
@@ -125,8 +143,8 @@ function load(): Settings {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? "{}");
     return {
-      display: { ...DEFAULTS.display, ...raw.display },
-      lighting: { ...DEFAULTS.lighting, ...raw.lighting },
+      display: { ...DEFAULTS.display, ...raw.display, vision: { ...DEFAULTS.display.vision, ...raw.display?.vision } },
+      lighting: { ...DEFAULTS.lighting, ...raw.lighting, pc: normalizeLayout(raw.lighting?.pc) },
       overlay: { ...DEFAULTS.overlay, ...raw.overlay, rows: { ...DEFAULTS.overlay.rows, ...raw.overlay?.rows } },
       startup: { ...DEFAULTS.startup, ...raw.startup },
       alerts: { ...DEFAULTS.alerts, ...raw.alerts },

@@ -1,11 +1,11 @@
 import { ArrowUpCircle, Gamepad2, Search } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { LoadingState } from "../../components/feedback/States";
 import { StatusBadge, type Tone } from "../../components/feedback/StatusBadge";
 import { HardwareCard } from "../../components/hardware/HardwareCard";
 import { t } from "../../lib/i18n";
 import { gameRequirements, searchGames } from "../../lib/tauri";
-import { closest, CPU_LADDER, GPU_LADDER, overall, parseSpec, partLevel, upgrades, type Field, type Level, type MyPc, type Part, type Spec } from "./games";
+import { closestCpu, closestGpu, overall, parseSpec, partLevel, upgrades, vendorOf, type Field, type Level, type MyPc, type Part, type Spec } from "./games";
 
 const LEVEL: Record<Level, [Tone, string]> = {
   high: ["success", "Runs well (recommended)"],
@@ -16,6 +16,52 @@ const UPGRADE_LABEL = { cpu: "Processor", gpu: "Graphics card", ram: "Memory" } 
 const gb = (v: number | null) => (v == null ? "—" : `${Math.round(v)} GB`);
 
 type Picked = { name: string; min: Spec; rec: Spec };
+
+const MIN_COL = 10; // percent
+
+/** Requirement table columns: widths in percent, changed by dragging (or arrow keys on) the lines between them. */
+function useColumns(initial: number[]) {
+  const [widths, setWidths] = useState(initial);
+  const table = useRef<HTMLTableElement>(null);
+  // Moves the line right of column i by d percent, between columns i and i + 1.
+  const move = (i: number, d: number) =>
+    setWidths((w) => {
+      const delta = Math.max(MIN_COL - w[i], Math.min(w[i + 1] - MIN_COL, d));
+      return w.map((x, j) => (j === i ? x + delta : j === i + 1 ? x - delta : x));
+    });
+  const handle = (i: number) => ({
+    role: "separator",
+    "aria-orientation": "vertical" as const,
+    "aria-valuenow": Math.round(widths[i]),
+    tabIndex: 0,
+    className: "col-resizer",
+    onPointerDown: (e: PointerEvent<HTMLSpanElement>) => {
+      e.preventDefault();
+      const el = e.currentTarget;
+      el.setPointerCapture(e.pointerId);
+      let last = e.clientX;
+      const total = table.current?.getBoundingClientRect().width || 1;
+      const onMove = (ev: globalThis.PointerEvent) => {
+        move(i, ((ev.clientX - last) / total) * 100);
+        last = ev.clientX;
+      };
+      const onUp = () => {
+        el.removeEventListener("pointermove", onMove);
+        el.removeEventListener("pointerup", onUp);
+      };
+      el.addEventListener("pointermove", onMove);
+      el.addEventListener("pointerup", onUp);
+    },
+    onKeyDown: (e: KeyboardEvent) => {
+      if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+        e.preventDefault();
+        move(i, e.key === "ArrowLeft" ? -2 : 2);
+      }
+    },
+    onDoubleClick: () => setWidths(initial),
+  });
+  return { widths, table, handle };
+}
 
 /** Search any game on Steam, compare its requirements with this PC's benchmark, and say what to upgrade. */
 export function GameSearch({ pc }: { pc: MyPc }) {
@@ -49,9 +95,12 @@ export function GameSearch({ pc }: { pc: MyPc }) {
       setGame({ name: r.name, min: parseSpec(r.minimum), rec: parseSpec(r.recommended) });
     });
 
+  const cols = useColumns([16, 31, 31, 22]);
+  // The real part names; "about <same-maker part>" only when Windows gave no name.
+  const mine = (name: string | null | undefined, score: number | null, about: (s: number) => string) => name ?? (score == null ? "—" : t("about {name}", { name: about(score) }));
   const rows: { field: Field; label: string; part?: Part; mine: string }[] = [
-    { field: "cpu", label: "Processor", part: "cpu", mine: pc.cpu == null ? "—" : t("about {name}", { name: closest(CPU_LADDER, pc.cpu) }) },
-    { field: "gpu", label: "Graphics card", part: "gpu", mine: pc.gpu == null ? "—" : t("about {name}", { name: closest(GPU_LADDER, pc.gpu) }) },
+    { field: "cpu", label: "Processor", part: "cpu", mine: mine(pc.cpuName, pc.cpu, (s) => closestCpu(s, vendorOf(pc.cpuName))) },
+    { field: "gpu", label: "Graphics card", part: "gpu", mine: mine(pc.gpuName, pc.gpu, (s) => closestGpu(s, vendorOf(pc.gpuName))) },
     { field: "gpu", label: "Video memory", part: "vramGb", mine: gb(pc.vramGb) },
     { field: "ram", label: "Memory", part: "ramGb", mine: gb(pc.ramGb) },
     { field: "storage", label: "Storage", mine: "" },
@@ -99,13 +148,20 @@ export function GameSearch({ pc }: { pc: MyPc }) {
             {level ? <StatusBadge tone={LEVEL[level][0]}>{t(LEVEL[level][1])}</StatusBadge> : <StatusBadge tone="neutral">{t("Cannot estimate")}</StatusBadge>}
           </div>
           <div className="table-scroll">
-            <table className="data-table">
+            <table ref={cols.table} className="data-table game-search__table">
+              <colgroup>
+                {cols.widths.map((w, i) => (
+                  <col key={i} style={{ width: `${w}%` }} />
+                ))}
+              </colgroup>
               <thead>
                 <tr>
-                  <th><span className="data-table__heading">{t("Part")}</span></th>
-                  <th><span className="data-table__heading">{t("Minimum")}</span></th>
-                  <th><span className="data-table__heading">{t("Recommended")}</span></th>
-                  <th><span className="data-table__heading">{t("Your PC")}</span></th>
+                  {["Part", "Minimum", "Recommended", "Your PC"].map((h, i, all) => (
+                    <th key={h}>
+                      <span className="data-table__heading">{t(h)}</span>
+                      {i < all.length - 1 && <span {...cols.handle(i)} aria-label={t("Drag to resize the columns; double-click to reset")} title={t("Drag to resize the columns; double-click to reset")} />}
+                    </th>
+                  ))}
                 </tr>
               </thead>
               <tbody>

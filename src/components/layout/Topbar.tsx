@@ -1,4 +1,4 @@
-import { ChevronRight, Clock, Download, Layers, PictureInPicture2 } from "lucide-react";
+import { ArrowLeft, ChevronRight, Clock, Download, Layers, PictureInPicture2 } from "lucide-react";
 import { toggleOverlayWindow, useOverlayOpen } from "../../stores/settings";
 import { installUpdate, useUpdate } from "../../stores/update";
 import { formatDuration } from "../../lib/format";
@@ -7,7 +7,7 @@ import { findPage, type PageId } from "./navigation";
 import { SystemStatus } from "./SystemStatus";
 import { t } from "../../lib/i18n";
 
-export function Topbar({ page }: { page: PageId }) {
+export function Topbar({ page, onBack }: { page: PageId; onBack: (() => void) | null }) {
   const { system } = useTelemetry();
   const { section, page: current } = findPage(page);
   const uptime = system?.uptimeSecs.value;
@@ -18,6 +18,9 @@ export function Topbar({ page }: { page: PageId }) {
   return (
     <header className="topbar">
       <div className="topbar__breadcrumb">
+        <button type="button" className="button button--ghost" disabled={!onBack} onClick={() => onBack?.()} title={t("Back to the previous page")}>
+          <ArrowLeft className="button__icon" aria-hidden="true" /> {t("Back")}
+        </button>
         <span>{t(section)}</span>
         <ChevronRight className="topbar__icon" aria-hidden="true" />
         <span className="topbar__current" aria-current="page">{t(current.label)}</span>
@@ -25,7 +28,7 @@ export function Topbar({ page }: { page: PageId }) {
       <div className="topbar__meta">
         <span className="topbar__stat" title={t("Time since Windows started")}>
           <Clock className="topbar__icon" aria-hidden="true" />
-          {t("Uptime")} <strong>{uptime != null ? formatDuration(uptime) : "—"}</strong>
+          {t("PC Runtime")} <strong>{uptime != null ? formatDuration(uptime) : "—"}</strong>
         </span>
         <span className="topbar__stat">
           <Layers className="topbar__icon" aria-hidden="true" />

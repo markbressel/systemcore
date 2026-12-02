@@ -69,6 +69,12 @@ pub fn wait_for_previous_instance() {
     }
 }
 
+/// Opens a file, folder or registered URI (steam://, com.epicgames.launcher://) as Explorer would.
+pub fn shell_open(target: &str) -> Result<(), String> {
+    let r = unsafe { ShellExecuteW(None, &HSTRING::from("open"), &HSTRING::from(target), PCWSTR::null(), PCWSTR::null(), SW_SHOWNORMAL) };
+    if r.0 as usize > 32 { Ok(()) } else { Err("Windows could not open it (is the store app installed?).".into()) }
+}
+
 pub fn relaunch_elevated() -> Result<(), String> {
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     // Keep the login flag, so an elevated autostart still opens in the tray.

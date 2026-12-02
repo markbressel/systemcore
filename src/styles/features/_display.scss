@@ -79,3 +79,130 @@
     padding: $space-2 $space-5 $space-4;
   }
 }
+
+.display__lock {
+  display: inline-flex;
+  align-items: center;
+  gap: $space-2;
+  color: var(--color-text-secondary);
+  font-size: $font-sm;
+
+  svg {
+    width: 14px;
+    height: 14px;
+  }
+}
+
+.display__apply {
+  display: flex;
+  align-items: center;
+  gap: $space-3;
+  padding: $space-3 0;
+}
+
+// Test picture: fixed colors on purpose (it shows what the display settings do to them).
+.test-image {
+  &__colors,
+  &__levels,
+  &__vision {
+    display: flex;
+    flex-direction: column;
+    gap: $space-2;
+    margin-top: $space-3;
+  }
+
+  &__bars {
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    height: 72px;
+    border-radius: $radius-md;
+    overflow: hidden;
+  }
+
+  &__ramp {
+    height: 22px;
+    border-radius: $radius-sm;
+  }
+
+  &__row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  &__swatch {
+    flex: 1 1 32px;
+    height: 36px;
+    border-radius: $radius-sm;
+
+    &--gray { flex-basis: 24px; }
+  }
+
+  &__steps {
+    display: grid;
+    grid-template-columns: repeat(11, 1fr);
+    border-radius: $radius-md;
+    overflow: hidden;
+
+    span {
+      @include flex-center;
+      height: 56px;
+      font-size: $font-xs;
+      font-family: $font-family-mono;
+    }
+  }
+
+  &__plates {
+    display: flex;
+    flex-wrap: wrap;
+    gap: $space-4;
+  }
+
+  &__plate {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: $space-1;
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: $font-xs;
+
+    canvas {
+      width: 180px;
+      height: 180px;
+      border-radius: 50%;
+      background: #f4efe6;
+    }
+  }
+
+  &__compare {
+    align-self: flex-start;
+    margin-top: $space-3;
+    user-select: none;
+    touch-action: none;
+  }
+}
+
+// Radio chips (color vision) look like the selected tab chips.
+.display__chip[aria-checked="true"] {
+  border-color: var(--color-accent);
+  color: var(--color-text-on-accent);
+  background: var(--color-accent);
+}
+
+.display__chip:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.display__sub {
+  display: flex;
+  align-items: center;
+  gap: $space-2;
+
+  svg {
+    width: 16px;
+    height: 16px;
+    color: var(--color-accent);
+  }
+}

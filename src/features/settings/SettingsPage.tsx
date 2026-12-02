@@ -15,7 +15,7 @@ export function Switch({ checked, onChange, label, disabled }: { checked: boolea
   );
 }
 
-function SettingRow({ title, hint, control, disabled }: { title: string; hint: string; control: ReactNode; disabled?: boolean }) {
+export function SettingRow({ title, hint, control, disabled }: { title: string; hint: string; control: ReactNode; disabled?: boolean }) {
   return (
     <div className={`setting${disabled ? " setting--disabled" : ""}`}>
       <div className="setting__text">
@@ -345,13 +345,13 @@ export function SettingsPage() {
         />
         <SettingRow
           title="CPU temperature"
-          hint="Needs LibreHardwareMonitor running for CPU temperature."
+          hint="Ryzen: SystemCore running as administrator. Intel: LibreHardwareMonitor running."
           disabled={!alerts.enabled}
           control={<Limit label="CPU temperature limit" unit="°C" min={50} max={110} value={alerts.cpuTempC} disabled={!alerts.enabled} onChange={(cpuTempC) => setAlert({ cpuTempC })} />}
         />
         <SettingRow
           title="GPU temperature"
-          hint="NVIDIA GPUs only for now."
+          hint="Shown when the graphics driver reports it (current AMD, Intel and NVIDIA drivers do)."
           disabled={!alerts.enabled}
           control={<Limit label="GPU temperature limit" unit="°C" min={50} max={110} value={alerts.gpuTempC} disabled={!alerts.enabled} onChange={(gpuTempC) => setAlert({ gpuTempC })} />}
         />

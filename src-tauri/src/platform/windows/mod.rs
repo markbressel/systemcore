@@ -2,11 +2,13 @@
 
 pub mod memory;
 pub mod net;
+pub mod net_prefer;
 pub mod power;
 pub mod nvidia;
 pub mod pawnio;
 pub mod fps;
 pub mod display;
+pub mod color_matrix;
 pub mod ene;
 pub mod razer;
 pub mod asrock;
@@ -14,7 +16,10 @@ pub mod gigabyte;
 pub mod asrock_smbus;
 pub mod gigabyte_smbus;
 pub mod gpu_rgb;
+pub mod kmt;
 pub mod fso;
+pub mod games;
+pub mod game_tweaks;
 pub mod lights;
 pub mod pdh;
 pub mod startup;
@@ -48,5 +53,9 @@ mod tests {
             println!("dimm {:?} {:?} {:?}/{:?} {:?} {:?}", m.slot, m.capacity_bytes, m.speed_mts, m.configured_speed_mts, m.kind, m.part_number);
         }
         println!("lhm cpu temp: {:?}", super::wmi_sources::lhm_cpu_temperature());
+        println!("amd cpu temp (PawnIO): {:?}", super::pawnio::amd_cpu_temperature());
+        for g in super::kmt::read_all() {
+            println!("d3dkmt {g:?}");
+        }
     }
 }

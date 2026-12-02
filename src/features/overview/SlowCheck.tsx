@@ -1,5 +1,5 @@
 import { Search } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useSyncExternalStore } from "react";
 import { HardwareCard } from "../../components/hardware/HardwareCard";
 import { t } from "../../lib/i18n";
 import { telemetrySnapshot } from "../../stores/telemetry";
@@ -33,32 +33,35 @@ function sample(): Sample | null {
   };
 }
 
+// The check lives outside the component, so leaving the page does not stop it or lose the result.
+let run: { left: number | null; findings: Finding[] | null } = { left: null, findings: null };
+const listeners = new Set<() => void>();
+const setRun = (next: typeof run) => {
+  run = next;
+  listeners.forEach((l) => l());
+};
+const subscribe = (l: () => void) => {
+  listeners.add(l);
+  return () => void listeners.delete(l);
+};
+
+function start() {
+  if (run.left != null) return;
+  const samples: Sample[] = [];
+  setRun({ left: SECONDS, findings: null });
+  const id = setInterval(() => {
+    const s = sample();
+    if (s) samples.push(s);
+    const left = (run.left ?? 1) - 1;
+    if (left > 0) return setRun({ left, findings: null });
+    clearInterval(id);
+    setRun({ left: null, findings: diagnose(samples) });
+  }, 1000);
+}
+
 /** Watches everything for 10 s, then says in plain words what slows the PC down. */
 export function SlowCheck() {
-  const [left, setLeft] = useState<number | null>(null);
-  const [findings, setFindings] = useState<Finding[] | null>(null);
-  const samples = useRef<Sample[]>([]);
-
-  useEffect(() => {
-    if (left == null) return;
-    if (left === 0) {
-      setFindings(diagnose(samples.current));
-      setLeft(null);
-      return;
-    }
-    const id = setTimeout(() => {
-      const s = sample();
-      if (s) samples.current.push(s);
-      setLeft(left - 1);
-    }, 1000);
-    return () => clearTimeout(id);
-  }, [left]);
-
-  const start = () => {
-    samples.current = [];
-    setFindings(null);
-    setLeft(SECONDS);
-  };
+  const { left, findings } = useSyncExternalStore(subscribe, () => run);
 
   return (
     <HardwareCard title={t("Why is my PC slow?")} icon={Search}>

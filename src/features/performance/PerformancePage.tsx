@@ -92,6 +92,9 @@ function CpuView({ s, tm }: ViewProps) {
   const { hardware } = useHardware();
   const { cpu } = s;
   const cores = cpu.perCorePercent.value;
+  const freq = cpu.frequencyMhz.value;
+  const peak = cpu.peakFrequencyMhz.value;
+  const freqPct = freq != null && peak ? Math.min(100, Math.round((freq / peak) * 100)) : null;
   return (
     <>
       <Hero
@@ -105,6 +108,12 @@ function CpuView({ s, tm }: ViewProps) {
             <div className="readout__value readout__value--sm" title={t("May report base clock on some systems")}>
               <MetricValue metric={cpu.frequencyMhz} format={(v) => [(v / 1000).toFixed(2), "GHz"]} />
             </div>
+            {/* Windows does not report max boost: the scale is the highest clock measured this session. */}
+            {freqPct != null && (
+              <div className="readout__label" title={t("Bar: share of the highest clock measured this session (Windows does not report max boost)")}>
+                {t("{pct}% of {max} GHz (highest measured)", { pct: freqPct, max: (cpu.peakFrequencyMhz.value! / 1000).toFixed(2) })}
+              </div>
+            )}
           </div>
           <div>
             <div className="readout__label">{t("Temperature")}</div>
@@ -267,7 +276,7 @@ function GpuView({ s, tm }: ViewProps) {
                     [t("Core clock"), <MetricValue metric={g.coreClockMhz} format={(v) => [String(v), "MHz"]} />],
                     [t("Memory clock"), <MetricValue metric={g.memoryClockMhz} format={(v) => [String(v), "MHz"]} />],
                     [t("Power draw"), <MetricValue metric={g.powerWatts} format={(v) => [v.toFixed(1), "W"]} />],
-                    [t("Fan"), <MetricValue metric={g.fanPercent} format={(v) => [v.toFixed(0), "%"]} />],
+                    [t("Fan"), g.fanPercent.value == null && g.fanRpm.value != null ? <MetricValue metric={g.fanRpm} format={(v) => [String(v), "RPM"]} /> : <MetricValue metric={g.fanPercent} format={(v) => [v.toFixed(0), "%"]} />],
                   ]}
                 />
               </div>

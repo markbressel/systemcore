@@ -26,17 +26,18 @@ one-click updates for all your programs, a gamer's app loadout, IT and gaming ne
 
 ---
 
-## What's new in 0.4.0
+## What's new in 0.4.1
 
-- **Will this game run?** (Benchmark page): search any game on Steam and see its minimum and recommended specs next to your PC, how it would run, and exactly which part to upgrade.
-- **Updater**: every installed program with an update, the download size and how full your Windows drive would get, then update them all in one go (Windows Package Manager).
-- **Loadout**: game launchers, voice and streaming apps, monitoring and cleanup tools with their real icons, plus the drivers and vendor tools picked for *your* graphics card, processor, motherboard and mouse. One click installs them silently.
-- **News**: the latest IT, hardware and gaming news from Hungarian and English sites, and a "What's new in SystemCore" timeline.
-- **About** page with a feedback form: bug reports and ideas reach the developer directly.
-- **More RGB hardware**: ASRock Polychrome and Gigabyte RGB Fusion motherboards (with the fans and coolers on their headers, e.g. Deepcool), Gigabyte AORUS and ASRock Radeon graphics cards, newer Logitech mice and keyboards, Logitech keyboards and Bluetooth devices, single-color Keychron backlights.
-- **Overlay**: CPU and GPU temperature shown big next to the label, in red when the part runs hot.
-- **Safety**: no SMBus lighting access on DDR5 systems; Logitech colors are no longer saved to the device's memory.
-- One consistent look for bars, inputs, checkboxes and loading indicators on every page.
+- **Games** page: every game installed from Steam, Epic and GOG with its cover, and a **performance mode** per game (graphics card, CPU priority, High performance power plan, fullscreen optimizations). Windows applies it every time the game starts.
+- **My PC** page: build your PC's look in 3D: case size (ITX to full tower) and style (glass, mesh, panoramic, open frame), liquid or air cooler, fans on every mount, vertical graphics card, memory, LED strip. **PC lighting** then shows *your* PC, ready to color.
+- **Display**: test pictures with *hold to see the original*, saturation on every graphics card, a lockable color-vision correction (protanopia, deuteranopia, tritanopia), resolution, refresh rate and scaling with a 15-second automatic undo.
+- **AMD and Intel graphics cards**: temperature, core and memory clock and fan speed.
+- **Analyze** any chart: open it large, zoom into a part and read the lowest, average and highest values.
+- **Network**: choose whether the internet goes through the cable or Wi-Fi. **Hardware** shows each adapter's type and speed; **Storage** shows how each drive is connected (NVMe, SATA, USB).
+- **Back** button on every page, FPS history per game, resizable requirement table with same-maker upgrade advice, better peripheral detection (wireless, Bluetooth, headsets).
+- **Fixes**: the installer now really installs the PawnIO driver; RGB no longer blinks when the window comes back; softer 3D lighting; long checks keep running when you switch pages.
+
+Earlier: **0.4.0** added the game check, Updater, Loadout, News, About and more RGB hardware.
 
 All releases and their notes: [Releases](https://github.com/markbressel/systemcore/releases). The app's **News** page shows the same changelog.
 
