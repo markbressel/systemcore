@@ -14,6 +14,22 @@ const item = (en: string, hu: string) => ({ en, hu });
 
 export const CHANGELOG: Release[] = [
   {
+    version: "0.4.2",
+    date: "2026-12-02",
+    title: { en: "Cooling, fan curves and a new menu", hu: "Hűtés, ventilátorgörbék és új menü" },
+    items: [
+      item("Cooling page (Hardware): a 3D cooling map of your PC, each part colored by its temperature, with how much it cooled down or warmed up in the last 2 minutes; point at a part to see its temperature", "Hűtés oldal (Hardver): a géped 3D hűtési térképe, minden alkatrész a hőfoka szerint színezve, és hogy az elmúlt 2 percben mennyit hűlt vagy melegedett; mutass egy alkatrészre a hőfokáért"),
+      item("Fan curves like in the BIOS, one each for the graphics card, the processor cooler and all case fans: drag five points, apply, and they come back at every start", "Ventilátorgörbék, mint a BIOS-ban, egy-egy a videókártyának, a processzorhűtőnek és az összes házventilátornak: húzz öt pontot, alkalmazd, és minden indításkor visszajönnek"),
+      item("Graphics card fans: AMD Radeon RX 5000 and newer through the driver's own fan curve, NVIDIA as administrator; motherboard fan headers on ITE IT8688E/IT8689E boards (e.g. Gigabyte AORUS) as administrator with PawnIO", "Videókártya-ventilátorok: AMD Radeon RX 5000 és újabb a driver saját görbéjével, NVIDIA rendszergazdaként; alaplapi ventilátorcsatlakozók ITE IT8688E/IT8689E lapokon (pl. Gigabyte AORUS) rendszergazdaként, PawnIO-val"),
+      item("Fan safety: never below 30%, full speed from 88 °C, and every fan goes back to the driver or BIOS when SystemCore quits", "Ventilátorvédelem: soha nem megy 30% alá, 88 °C-tól teljes fordulat, és kilépéskor minden ventilátor visszakerül a driverhez vagy a BIOS-hoz"),
+      item("New half-circle menu: pick a section in the inner ring, its pages fan out around it; the whole menu folds away with the tab on its edge", "Új félkör alakú menü: a belső gyűrűben választott csoport oldalai legyezőszerűen nyílnak körülötte; az egész menü becsukható a szélén lévő füllel"),
+      item("Updater: choose the drive or partition the updates download and unpack on, with its free space", "Frissítő: választható, melyik meghajtóra vagy partícióra töltődjenek le és csomagolódjanak ki a frissítések, a szabad hellyel együtt"),
+      item("AMD graphics cards: fan speed in percent with a moving bar, and a stopped fan (zero-RPM mode) shows as 0 RPM instead of 'NVIDIA only'", "AMD videókártyák: ventilátorsebesség százalékban, mozgó csíkkal, és az álló ventilátor (Zero RPM mód) 0 RPM-ként jelenik meg az 'NVIDIA only' helyett"),
+      item("What's new in SystemCore moved to the About page; News uses the full width", "A SystemCore újdonságai az About oldalra költöztek; a Hírek a teljes szélességet használják"),
+      item("Fixes: Storage and Updater no longer stay on 'loading' when Windows was slow to list the drives at start; no status badge while everything works", "Javítások: a Tárhely és a Frissítő nem ragad 'betöltés' állapotban, ha a Windows induláskor lassan listázta a meghajtókat; nincs állapotjelvény, amíg minden működik"),
+    ],
+  },
+  {
     version: "0.4.1",
     date: "2026-12-02",
     title: { en: "Games, My PC, display tools and many fixes", hu: "Játékok, Saját gép, kijelzőeszközök és sok javítás" },

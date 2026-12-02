@@ -1,0 +1,230 @@
+@use "../abstracts" as *;
+
+.fans {
+  &__group {
+    margin: $space-5 0 $space-3;
+    color: var(--color-text-secondary);
+    font-size: $font-sm;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  &__card {
+    margin-bottom: $space-4;
+  }
+
+  &__mode {
+    padding: 2px $space-3;
+    color: var(--color-text-muted);
+    font-size: $font-sm;
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+
+    &--on {
+      color: var(--color-text-on-accent);
+      background: var(--color-accent);
+      border-color: var(--color-accent);
+    }
+  }
+
+  &__actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: $space-3;
+    padding: $space-3 $space-5 $space-4;
+  }
+}
+
+.fan-curve {
+  display: block;
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  overflow: visible;
+  touch-action: none;
+  user-select: none;
+
+  &__grid {
+    stroke: var(--color-border);
+    stroke-width: 1;
+  }
+
+  &__axis {
+    fill: var(--color-text-muted);
+    font-size: 11px;
+  }
+
+  &__area {
+    fill: var(--color-accent);
+    opacity: 0.12;
+  }
+
+  &__line {
+    fill: none;
+    stroke: var(--color-accent);
+    stroke-width: 2.5;
+  }
+
+  &__now {
+    line {
+      stroke: var(--color-text-secondary);
+      stroke-dasharray: 3 3;
+    }
+
+    circle {
+      fill: var(--color-text-primary);
+    }
+  }
+
+  &__point {
+    cursor: grab;
+    outline: none;
+
+    circle:not(.fan-curve__hit) {
+      fill: var(--color-bg-primary);
+      stroke: var(--color-accent);
+      stroke-width: 2.5;
+    }
+
+    &:focus-visible circle:not(.fan-curve__hit),
+    &--active circle:not(.fan-curve__hit) {
+      fill: var(--color-accent);
+    }
+
+    &--active {
+      cursor: grabbing;
+    }
+  }
+
+  &__hit {
+    fill: transparent;
+  }
+
+  &__label {
+    fill: var(--color-text-primary);
+    font-size: 11px;
+    pointer-events: none;
+  }
+}
+
+.thermal {
+  margin-bottom: $space-5;
+
+  &__legend {
+    display: flex;
+    align-items: center;
+    gap: $space-3;
+    padding: $space-2 $space-5 0;
+    color: var(--color-text-muted);
+    font-size: $font-xs;
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__scale {
+    flex: 1;
+    height: 8px;
+    border-radius: 999px;
+  }
+
+  &__list {
+    display: grid;
+    gap: $space-2;
+    margin: $space-3 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__row {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: $space-1 $space-3;
+    padding: $space-2 $space-3;
+    border: 1px solid var(--color-border);
+    border-radius: 10px;
+  }
+
+  &__dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    box-shadow: 0 0 10px currentColor;
+  }
+
+  &__name {
+    display: grid;
+    color: var(--color-text-primary);
+
+    small {
+      color: var(--color-text-muted);
+      font-size: $font-xs;
+    }
+  }
+
+  &__temp {
+    color: var(--color-text-primary);
+    font-weight: $weight-semibold;
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__trend {
+    grid-column: 2 / -1;
+    color: var(--color-text-muted);
+    font-size: $font-xs;
+
+    &--down {
+      color: #3ad16b;
+    }
+
+    &--up {
+      color: #ff8a1f;
+    }
+  }
+}
+
+.fans {
+  &__facts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: $space-3;
+    margin: 0;
+    padding: $space-3 $space-5;
+
+    dt {
+      color: var(--color-text-muted);
+      font-size: $font-xs;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    dd {
+      display: flex;
+      flex-wrap: wrap;
+      gap: $space-2;
+      margin: 2px 0 0;
+      color: var(--color-text-primary);
+      font-variant-numeric: tabular-nums;
+    }
+  }
+
+  &__header {
+    padding: 1px $space-2;
+    color: var(--color-text-muted);
+    font-size: $font-xs;
+    border: 1px dashed var(--color-border);
+    border-radius: 6px;
+
+    &--on {
+      color: var(--color-text-primary);
+      border-style: solid;
+      border-color: var(--color-accent);
+    }
+  }
+
+  &__note {
+    margin: 0;
+    padding: 0 $space-5 $space-2;
+    color: var(--color-text-secondary);
+    font-size: $font-sm;
+  }
+}

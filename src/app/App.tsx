@@ -10,6 +10,7 @@ import { UpdaterPage } from "../features/updater/UpdaterPage";
 import { LoadoutPage } from "../features/loadout/LoadoutPage";
 import { GamesPage } from "../features/games/GamesPage";
 import { DisplayPage } from "../features/display/DisplayPage";
+import { FansPage } from "../features/fans/FansPage";
 import { HardwarePage } from "../features/hardware/HardwarePage";
 import { HistoryPage } from "../features/history/HistoryPage";
 import { NetworkPage } from "../features/network/NetworkPage";
@@ -78,6 +79,7 @@ export function App() {
       {page === "storage" && <StoragePage />}
       {page === "network" && <NetworkPage />}
       {page === "display" && <DisplayPage />}
+      {page === "fans" && <FansPage />}
       {(page === "lighting" || page === "peripherals") && <Suspense fallback={<LoadingState />}><LightingPage scope={page === "lighting" ? "pc" : "peripherals"} onNavigate={navigate} /></Suspense>}
       {page === "mypc" && <Suspense fallback={<LoadingState />}><MyPcPage onNavigate={navigate} /></Suspense>}
       {page === "speedtest" && <SpeedTestPage />}

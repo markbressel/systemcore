@@ -101,12 +101,12 @@ export function OverviewPage({ onNavigate, onOpenPerformance }: Props) {
                 value={<MetricValue metric={gpu.coreClockMhz} format={(v) => [String(v), "MHz"]} />}
               />
               <StatRow label={t("GPU Memory")} percent={vramPct} value={<MetricValue metric={gpu.vramUsedBytes} format={(v) => bytesParts(v)} />} />
-              {/* AMD/Intel drivers give RPM, not a share of the maximum: no bar then. */}
-              {gpu.fanPercent.value == null && gpu.fanRpm.value != null ? (
-                <StatRow label={t("GPU Fan")} value={<MetricValue metric={gpu.fanRpm} format={(v) => [String(v), "RPM"]} />} />
-              ) : (
-                <StatRow label={t("GPU Fan")} percent={gpu.fanPercent.value} value={<MetricValue metric={gpu.fanPercent} format={(v) => [v.toFixed(0), "%"]} />} />
-              )}
+              {/* Bar: share of the fan's maximum (NVML, AMD performance log); text: RPM where the driver gives it. */}
+              <StatRow
+                label={t("GPU Fan")}
+                percent={gpu.fanPercent.value}
+                value={gpu.fanRpm.value != null ? <MetricValue metric={gpu.fanRpm} format={(v) => [String(v), "RPM"]} /> : <MetricValue metric={gpu.fanPercent} format={(v) => [v.toFixed(0), "%"]} />}
+              />
             </>
           ) : (
             <StatRow label="GPU" value={<span className="metric-value metric-value--missing">{t("No GPU detected")}</span>} />

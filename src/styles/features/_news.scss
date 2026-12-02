@@ -1,15 +1,11 @@
 @use "../abstracts" as *;
 
-// News page: feed (lead story + card grid) beside the SystemCore changelog.
+// News page: feed (lead story + card grid). The SystemCore changelog (.news-changelog) lives on About.
 .news {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 340px;
+  grid-template-columns: minmax(0, 1fr);
   align-items: start;
   gap: $space-6;
-
-  @include below($bp-standard) {
-    grid-template-columns: minmax(0, 1fr);
-  }
 
   &__feed {
     display: flex;
@@ -178,10 +174,9 @@
   }
 }
 
-// "What's new in SystemCore": a timeline down the side.
+// "What's new in SystemCore" (About page): a release timeline.
 .news-changelog {
-  position: sticky;
-  top: 0;
+  margin-bottom: $space-6;
 
   &__list {
     margin: 0;

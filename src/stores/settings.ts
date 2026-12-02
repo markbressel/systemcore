@@ -1,7 +1,7 @@
 // App settings, persisted in localStorage. The main window and the overlay share one origin,
 // so the browser's `storage` event carries every change to the other window.
 import { useSyncExternalStore } from "react";
-import { launchedAtLogin, onOverlayChanged, setOverlay, setPrefs, showMain } from "../lib/tauri";
+import { launchedAtLogin, onOverlayChanged, setFanCurve, setOverlay, setPrefs, showMain } from "../lib/tauri";
 import type { Corner } from "../features/overlay/placement";
 import { DEFAULT_LAYOUT, normalizeLayout, type PcLayout } from "../features/lighting/layout";
 import { setLanguage, systemLanguage, type Language } from "../lib/i18n";
@@ -60,6 +60,8 @@ export interface AppearanceSettings {
   /** Custom accent color as #rrggbb; null keeps the theme's orange. */
   accent: string | null;
   language: Language;
+  /** The left menu is hidden (toggled from the top bar). */
+  sidebarHidden: boolean;
 }
 
 export interface LightingSettings {
@@ -110,8 +112,20 @@ export interface DisplaySettings {
   vision: VisionSettings;
 }
 
+export interface FanSettings {
+  /** Curves the user applied, by fan id; re-sent to the backend at every start. */
+  curves: Record<string, { curve: { temp: number; percent: number }[] }>;
+}
+
+export interface UpdaterSettings {
+  /** Partition the updates download and unpack on ("D:\\"); null: the Windows drive. */
+  drive: string | null;
+}
+
 export interface Settings {
   display: DisplaySettings;
+  updater: UpdaterSettings;
+  fans: FanSettings;
   lighting: LightingSettings;
   overlay: OverlaySettings;
   startup: StartupSettings;
@@ -123,6 +137,8 @@ const KEY = "systemcore.settings";
 const DEFAULTS: Settings = {
   display: { monitors: {}, profiles: [], autoProfiles: true, saturation: 1, vision: { mode: "none", strength: 1, locked: false } },
   lighting: { followAccent: false, colors: {}, pc: DEFAULT_LAYOUT },
+  fans: { curves: {} },
+  updater: { drive: null },
   overlay: {
     corner: "top-right",
     freeMove: false,
@@ -136,7 +152,7 @@ const DEFAULTS: Settings = {
   },
   startup: { closeToTray: true, startHidden: true, overlayAtStartup: false },
   alerts: { enabled: false, cpuTempC: 90, gpuTempC: 85, ramPercent: 90, hogEnabled: false, hogCpuPercent: 50, hogMemoryGb: 4, hogMinutes: 3, leakEnabled: true, throttleEnabled: true },
-  appearance: { theme: "dark", accent: null, language: systemLanguage() },
+  appearance: { theme: "dark", accent: null, language: systemLanguage(), sidebarHidden: false },
 };
 
 function load(): Settings {
@@ -145,6 +161,8 @@ function load(): Settings {
     return {
       display: { ...DEFAULTS.display, ...raw.display, vision: { ...DEFAULTS.display.vision, ...raw.display?.vision } },
       lighting: { ...DEFAULTS.lighting, ...raw.lighting, pc: normalizeLayout(raw.lighting?.pc) },
+      fans: { ...DEFAULTS.fans, ...raw.fans },
+      updater: { ...DEFAULTS.updater, ...raw.updater },
       overlay: { ...DEFAULTS.overlay, ...raw.overlay, rows: { ...DEFAULTS.overlay.rows, ...raw.overlay?.rows } },
       startup: { ...DEFAULTS.startup, ...raw.startup },
       alerts: { ...DEFAULTS.alerts, ...raw.alerts },
@@ -248,6 +266,9 @@ export function startAppSettings() {
   };
   push();
   listeners.add(push);
+
+  // Fan curves run in the backend, which forgets them on quit (fans go back to automatic): send them again.
+  for (const [id, c] of Object.entries(settings.fans.curves)) void setFanCurve(id, c.curve).catch((e) => console.warn(`fan curve ${id}: ${e}`));
 
   void (async () => {
     // The window starts hidden; at login it stays in the tray unless the user wants it shown.

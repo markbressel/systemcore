@@ -1,5 +1,7 @@
 //! Program updates through winget (Windows Package Manager): list what can be updated, the installer's download
-//! size, and update one program at a time so the UI can show progress per row.
+//! size, and update one program at a time so the UI can show progress per row. The user picks the partition the
+//! update works on: installers download and unpack there (winget and installers use %TEMP%, pointed at a folder
+//! on that partition). Programs still update where they are installed.
 
 use std::os::windows::process::CommandExt;
 use std::process::Command;
@@ -17,7 +19,16 @@ pub struct Upgrade {
 }
 
 fn winget(args: &[&str]) -> Result<(bool, String), String> {
-    let out = Command::new("winget")
+    winget_in(args, None)
+}
+
+/// `winget` with its temporary files (downloads, unpacked installers) in `temp` when given.
+fn winget_in(args: &[&str], temp: Option<&std::path::Path>) -> Result<(bool, String), String> {
+    let mut cmd = Command::new("winget");
+    if let Some(dir) = temp {
+        cmd.env("TEMP", dir).env("TMP", dir);
+    }
+    let out = cmd
         .args(args)
         .args(["--accept-source-agreements", "--disable-interactivity"])
         .creation_flags(CREATE_NO_WINDOW)
@@ -84,6 +95,18 @@ fn valid_id(id: &str) -> Result<(), String> {
     if ok { Ok(()) } else { Err("Invalid package id.".into()) }
 }
 
+/// "D:" or "D:\" -> the work folder on that partition. Only plain drive letters: no paths, no network shares.
+fn work_dir(drive: &str) -> Result<std::path::PathBuf, String> {
+    let d = drive.trim_end_matches('\\');
+    let letter = d.strip_suffix(':').filter(|l| l.len() == 1 && l.chars().all(|c| c.is_ascii_alphabetic()));
+    let letter = letter.ok_or("Invalid drive.")?;
+    let root = std::path::PathBuf::from(format!("{}:\\", letter.to_ascii_uppercase()));
+    if !root.is_dir() {
+        return Err(format!("Drive {}: is not available.", letter.to_ascii_uppercase()));
+    }
+    Ok(root.join("SystemCore Updates"))
+}
+
 /// The installer URL in `winget show`: the URL line directly followed by its SHA256 line (labels are translated).
 fn installer_url(out: &str) -> Option<String> {
     let lines = lines(out);
@@ -124,12 +147,22 @@ pub async fn upgrade_size(id: String) -> Result<Option<u64>, String> {
     .map_err(|e| e.to_string())?
 }
 
-/// Updates one program silently. Installers that need admin rights show the Windows permission prompt.
+/// Updates one program silently, downloading and unpacking on `drive` (default: the Windows drive's temp folder).
+/// Installers that need admin rights show the Windows permission prompt.
 #[tauri::command]
-pub async fn upgrade_package(id: String) -> Result<(), String> {
+pub async fn upgrade_package(id: String, drive: Option<String>) -> Result<(), String> {
     valid_id(&id)?;
+    let dir = drive.as_deref().map(work_dir).transpose()?;
     tauri::async_runtime::spawn_blocking(move || {
-        let (ok, out) = winget(&["upgrade", "--id", &id, "--exact", "--silent", "--accept-package-agreements"])?;
+        if let Some(d) = &dir {
+            std::fs::create_dir_all(d).map_err(|e| format!("Cannot use {}: {e}", d.display()))?;
+        }
+        let result = winget_in(&["upgrade", "--id", &id, "--exact", "--silent", "--accept-package-agreements"], dir.as_deref());
+        // Only SystemCore's own folder, and only what the installer left behind.
+        if let Some(d) = &dir {
+            let _ = std::fs::remove_dir_all(d);
+        }
+        let (ok, out) = result?;
         if ok {
             return Ok(());
         }
@@ -282,5 +315,14 @@ mod tests {
         assert!(valid_id("Microsoft.VCRedist.2015+.x64").is_ok());
         assert!(valid_id("--all").is_err());
         assert!(valid_id("a b").is_err());
+    }
+
+    #[test]
+    fn work_dirs() {
+        assert_eq!(work_dir("c:").unwrap(), std::path::PathBuf::from(r"C:\SystemCore Updates"));
+        assert_eq!(work_dir(r"C:\").unwrap(), std::path::PathBuf::from(r"C:\SystemCore Updates"));
+        for bad in ["", "C", "CD:", r"C:\Windows", r"\\server\share", "..", "1:"] {
+            assert!(work_dir(bad).is_err(), "{bad}");
+        }
     }
 }

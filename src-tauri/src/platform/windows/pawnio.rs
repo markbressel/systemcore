@@ -1,5 +1,6 @@
 //! PawnIO (https://pawnio.eu, signed kernel driver by namazso) runs small signed modules for hardware access
-//! Windows does not give user mode: the motherboard SMBus (RAM RGB) and AMD SMN registers (Ryzen temperature).
+//! Windows does not give user mode: the motherboard SMBus (RAM RGB), AMD SMN registers (Ryzen temperature) and the
+//! Super I/O chip (motherboard fan headers).
 //! The modules (LGPL-2.1, PawnIO.Modules release 0.2.12, unmodified; license in resources/pawnio/COPYING)
 //! are embedded. The device only opens for administrators, so all of this needs an elevated SystemCore.
 
@@ -14,6 +15,7 @@ use windows::Win32::System::IO::DeviceIoControl;
 static SMBUS_PIIX4: &[u8] = include_bytes!("../../../resources/pawnio/SmbusPIIX4.bin");
 static SMBUS_I801: &[u8] = include_bytes!("../../../resources/pawnio/SmbusI801.bin");
 static AMD_FAMILY17: &[u8] = include_bytes!("../../../resources/pawnio/AMDFamily17.bin");
+static LPC_IO: &[u8] = include_bytes!("../../../resources/pawnio/LpcIO.bin");
 
 // CTL_CODE(0xA1B2, fn, METHOD_BUFFERED, FILE_ANY_ACCESS)
 const IOCTL_LOAD_BINARY: u32 = 0xA1B2_2084;
@@ -232,6 +234,47 @@ pub fn with_smbus<T>(port: u8, f: impl FnOnce(&Smbus) -> Result<T, String>) -> R
         return Err("no such SMBus port".into());
     }
     f(&Smbus { m, chip: *chip, _lock: lock })
+}
+
+// ---- Super I/O (LpcIO module) ----
+
+/// The Super I/O chip on config port 0x2E, with the system-wide ISA bus lock held while borrowed.
+/// Port I/O is limited by the module to the config ports and the chip's own address ranges (after `find_bars`).
+pub struct SuperIo<'a> {
+    m: &'a Module,
+    _lock: GlobalLock,
+}
+
+impl SuperIo<'_> {
+    pub fn outb(&self, port: u16, value: u8) -> Result<(), String> {
+        self.m.exec("ioctl_pio_outb", &[port as u64, value as u64], 0).map(|_| ())
+    }
+    pub fn inb(&self, port: u16) -> Result<u8, String> {
+        self.m.exec("ioctl_pio_inb", &[port as u64], 1)?.first().map(|v| *v as u8).ok_or_else(|| "no data".into())
+    }
+    /// Config register (chip in config mode): byte, big-endian word, write.
+    pub fn reg_inw(&self, reg: u8) -> Result<u16, String> {
+        self.m.exec("ioctl_superio_inw", &[reg as u64], 1)?.first().map(|v| *v as u16).ok_or_else(|| "no data".into())
+    }
+    pub fn reg_outb(&self, reg: u8, value: u8) -> Result<(), String> {
+        self.m.exec("ioctl_superio_outb", &[reg as u64, value as u64], 0).map(|_| ())
+    }
+    /// Lets `inb`/`outb` reach the chip's address ranges; call in config mode once the chip id is known.
+    pub fn find_bars(&self) -> Result<(), String> {
+        self.m.exec("ioctl_find_bars", &[], 0).map(|_| ())
+    }
+}
+
+/// Runs `f` on the Super I/O chip at config port 0x2E with the ISA bus lock held.
+pub fn with_superio<T>(f: impl FnOnce(&SuperIo) -> Result<T, String>) -> Result<T, String> {
+    static M: OnceLock<Mutex<Option<Module>>> = OnceLock::new();
+    let guard = M
+        .get_or_init(|| Mutex::new(Module::load(LPC_IO).ok().filter(|m| m.exec("ioctl_select_slot", &[0], 0).is_ok())))
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    let m = guard.as_ref().ok_or("Motherboard fans need the PawnIO driver and SystemCore running as administrator")?;
+    let lock = GlobalLock::take(w!(r"Global\Access_ISABUS.HTP.Method")).ok_or("Motherboard sensor chip busy (another hardware tool holds it)")?;
+    f(&SuperIo { m, _lock: lock })
 }
 
 // ---- AMD Ryzen temperature (SMN) ----

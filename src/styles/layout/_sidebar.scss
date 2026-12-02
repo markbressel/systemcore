@@ -25,16 +25,16 @@
 
   &__brand {
     display: flex;
-    flex-direction: column;
     align-items: center;
-    gap: $space-2;
-    padding: $space-6 $space-4 $space-5;
+    justify-content: center;
+    gap: $space-3;
+    padding: $space-4 $space-4 0;
   }
 
   &__logo {
-    width: 76px;
-    height: 76px;
-    filter: drop-shadow(0 0 14px rgb(240 120 50 / 0.18));
+    width: 34px;
+    height: 34px;
+    filter: drop-shadow(0 0 10px rgb(240 120 50 / 0.2));
   }
 
   &__wordmark {
@@ -52,68 +52,10 @@
   &__navigation {
     position: relative;
     z-index: 1;
-    flex: 1;
-    padding: $space-2 0;
-    overflow-y: auto;
-  }
-
-  &__section {
-    margin-bottom: $space-5;
-  }
-
-  &__section-title {
-    @include label-caps(10px);
-    color: var(--color-text-muted);
-    padding: 0 $space-6;
-    margin-bottom: $space-1;
-  }
-
-  &__item {
-    @include hover-transition(color, background);
-    position: relative;
     display: flex;
+    flex: 1;
     align-items: center;
-    gap: $space-4;
-    width: 100%;
-    min-height: 54px;
-    padding: 0 $space-6;
-    color: var(--color-text-secondary);
-    font-family: $font-family-display;
-    font-size: $font-md;
-    font-weight: $weight-semibold;
-    letter-spacing: 0.03em;
-    text-align: left;
-
-    &:hover {
-      color: var(--color-text-primary);
-      background: var(--color-surface);
-    }
-
-    &--active,
-    &--active:hover {
-      color: var(--color-text-primary);
-      background: linear-gradient(90deg, var(--color-surface-active), var(--color-surface));
-
-      &::before {
-        content: "";
-        position: absolute;
-        left: 0;
-        top: 0;
-        bottom: 0;
-        width: 3px;
-        background: var(--color-accent);
-      }
-
-      .sidebar__icon {
-        color: var(--color-accent);
-      }
-    }
-  }
-
-  &__icon {
-    flex: none;
-    width: 20px;
-    height: 20px;
+    min-height: 0;
   }
 
   &__footer {
@@ -122,7 +64,7 @@
     display: flex;
     flex-direction: column;
     gap: $space-2;
-    padding: $space-4 $space-6 $space-5;
+    padding: 0 $space-6 $space-3;
   }
 
   &__version {
@@ -130,60 +72,166 @@
     color: var(--color-text-muted);
     font-size: $font-xs;
   }
+}
 
-  // Short windows: tighten the brand and rows so every page fits without scrolling.
-  @media (max-height: 900px) {
-    &__brand {
-      flex-direction: row;
-      justify-content: center;
-      padding: $space-4 $space-4 $space-3;
+// Half-circle menu (Sidebar.tsx): core on the left edge, ring of sections, outer ring of pages.
+.radial {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-height: 100%;
+  overflow: visible;
+
+  // Only the ring slices: the icons inside draw their own paths.
+  &__slice {
+    stroke-linejoin: round;
+    transition: fill 160ms ease, stroke 160ms ease;
+  }
+
+  [role="button"] {
+    cursor: pointer;
+    outline: none;
+  }
+
+  &__icon {
+    color: var(--color-text-secondary);
+    pointer-events: none;
+    transition: color 160ms ease;
+  }
+
+  &__label,
+  &__section-label {
+    fill: var(--color-text-secondary);
+    font-family: $font-family-display;
+    font-weight: $weight-semibold;
+    pointer-events: none;
+    transition: fill 160ms ease;
+  }
+
+  &__label {
+    font-size: 13px;
+    letter-spacing: 0.02em;
+  }
+
+  &__section-label {
+    font-size: 10px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  // ---- inner ring: sections ----
+  &__section .radial__slice {
+    fill: var(--color-surface);
+    stroke: var(--color-border-subtle);
+    stroke-width: 1;
+  }
+
+  &__section:hover .radial__slice,
+  &__section:focus-visible .radial__slice,
+  &__section--open .radial__slice {
+    fill: var(--color-surface-active);
+  }
+
+  &__section:focus-visible .radial__slice {
+    stroke: var(--color-accent);
+  }
+
+  &__section--open .radial__icon,
+  &__section:hover .radial__icon {
+    color: var(--color-text-primary);
+  }
+
+  &__section--open .radial__section-label {
+    fill: var(--color-text-primary);
+  }
+
+  // The picked (open) section: lit like the active page.
+  &__section--open .radial__slice,
+  &__section--open:hover .radial__slice {
+    fill: var(--color-accent-soft);
+    stroke: var(--color-accent);
+  }
+
+  &__section--open .radial__icon {
+    color: var(--color-accent);
+  }
+
+  // The active page's section: accent edge and icon.
+  &__section--active .radial__slice {
+    stroke: color-mix(in srgb, var(--color-accent) 60%, transparent);
+  }
+
+  &__section--active .radial__icon {
+    color: var(--color-accent);
+  }
+
+  // ---- outer ring: pages, fanned out from the core ----
+  &__page {
+    transform-box: view-box;
+    transform-origin: 0 50%;
+    animation: radial-fan 320ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+    animation-delay: calc(var(--i) * 28ms);
+
+    .radial__slice {
+      fill: var(--color-bg-tertiary);
+      stroke: var(--color-border-subtle);
+      stroke-width: 1;
     }
 
-    &__logo {
-      width: 36px;
-      height: 36px;
+    &:hover .radial__slice,
+    &:focus-visible .radial__slice {
+      fill: var(--color-surface);
+      stroke: color-mix(in srgb, var(--color-accent) 45%, transparent);
     }
 
-    &__section {
-      margin-bottom: $space-3;
+    &:hover .radial__icon,
+    &:focus-visible .radial__icon {
+      color: var(--color-text-primary);
     }
 
-    &__item {
-      min-height: 42px;
+    &:hover .radial__label,
+    &:focus-visible .radial__label {
+      fill: var(--color-text-primary);
     }
 
-    &__footer {
-      padding-top: $space-2;
-      padding-bottom: $space-3;
+    &--active .radial__slice,
+    &--active:hover .radial__slice {
+      fill: var(--color-accent-soft);
+      stroke: var(--color-accent);
+    }
+
+    &--active .radial__icon {
+      color: var(--color-accent);
+      filter: drop-shadow(0 0 5px var(--color-accent));
+    }
+
+    &--active .radial__label {
+      fill: var(--color-text-primary);
     }
   }
 
-  // Collapsed rail: icons only, labels stay available as aria-label / title.
-  @include below($bp-compact) {
-    &__brand {
-      padding: $space-4 0;
-    }
+  // ---- the core ----
+  &__core {
+    fill: var(--color-bg-tertiary);
+    stroke: color-mix(in srgb, var(--color-accent) 50%, transparent);
+    stroke-width: 1.5;
+  }
 
-    &__logo {
-      width: 40px;
-      height: 40px;
-    }
+  &__core-dot {
+    fill: var(--color-accent);
+    filter: drop-shadow(0 0 6px var(--color-accent));
+  }
+}
 
-    &__wordmark,
-    &__section-title,
-    &__label,
-    &__version {
-      display: none;
-    }
+@keyframes radial-fan {
+  from {
+    opacity: 0;
+    transform: rotate(-14deg) scale(0.92);
+  }
+}
 
-    &__item {
-      justify-content: center;
-      padding: 0;
-    }
-
-    &__footer {
-      align-items: center;
-      padding: $space-4 0;
-    }
+@media (prefers-reduced-motion: reduce) {
+  .radial__page {
+    animation: none;
   }
 }

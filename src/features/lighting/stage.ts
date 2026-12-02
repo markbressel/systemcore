@@ -149,6 +149,8 @@ export interface Stage {
   open(): void;
   /** Lift mode: put everything back (and close the case). */
   close(): void;
+  /** New hotspot texts (e.g. live temperatures on the cooling map). */
+  relabel(labels: Record<string, string>): void;
   dispose(): void;
 }
 
@@ -371,6 +373,7 @@ export function createStage(host: HTMLElement, build: (k: Kit) => View, events: 
       if (id === "case") continue;
       const c = colors[id];
       b.classList.toggle("hotspot--rgb", !!c);
+      b.classList.toggle("hotspot--hover", id === hover);
       b.style.setProperty("--spot-color", c ?? "");
       b.setAttribute("aria-label", `${events.labels[id] ?? id}, ${c ? events.rgbText : events.noRgbText}`);
     }
@@ -381,6 +384,7 @@ export function createStage(host: HTMLElement, build: (k: Kit) => View, events: 
   overlay.className = "hotspots";
   host.appendChild(overlay);
   const spots = new Map<string, HTMLButtonElement>();
+  const texts = new Map<string, HTMLSpanElement>();
   const anchors = new Map<string, THREE.Vector3>();
   const activate = (id: string) => {
     if (id === "case") setOpen(true);
@@ -397,6 +401,7 @@ export function createStage(host: HTMLElement, build: (k: Kit) => View, events: 
     const text = document.createElement("span");
     text.className = "hotspot__label";
     text.textContent = events.labels[id] ?? id;
+    texts.set(id, text);
     b.append(dot, text);
     if (id === "case") b.setAttribute("aria-label", events.labels.case ?? id);
     b.addEventListener("click", () => activate(id));
@@ -521,6 +526,11 @@ export function createStage(host: HTMLElement, build: (k: Kit) => View, events: 
       putBack();
       if (panel) setOpen(false);
       else toOpenView();
+    },
+    relabel(labels) {
+      events.labels = labels;
+      for (const [id, text] of texts) text.textContent = labels[id] ?? id;
+      paint();
     },
     dispose() {
       cancelAnimationFrame(frame);

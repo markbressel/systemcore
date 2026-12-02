@@ -231,15 +231,15 @@ struct AdlI2c {
 }
 
 #[repr(C)]
-struct AdapterInfoX2 {
+pub(super) struct AdapterInfoX2 {
     size: i32,
-    adapter_index: i32,
+    pub(super) adapter_index: i32,
     udid: [u8; 256],
-    bus_number: i32,
-    device_number: i32,
-    function_number: i32,
-    vendor_id: i32,
-    adapter_name: [u8; 256],
+    pub(super) bus_number: i32,
+    pub(super) device_number: i32,
+    pub(super) function_number: i32,
+    pub(super) vendor_id: i32,
+    pub(super) adapter_name: [u8; 256],
     display_name: [u8; 256],
     present: i32,
     exist: i32,
@@ -254,13 +254,13 @@ struct AdapterInfoX2 {
 const ADL_I2C_READ: i32 = 1;
 const ADL_I2C_WRITE: i32 = 2;
 
-type AdlAlloc = extern "system" fn(i32) -> *mut c_void;
-type AdlCreate = unsafe extern "C" fn(AdlAlloc, i32, *mut *mut c_void) -> i32;
-type AdlInfoX4 = unsafe extern "C" fn(*mut c_void, i32, *mut i32, *mut *mut AdapterInfoX2) -> i32;
+pub(super) type AdlAlloc = extern "system" fn(i32) -> *mut c_void;
+pub(super) type AdlCreate = unsafe extern "C" fn(AdlAlloc, i32, *mut *mut c_void) -> i32;
+pub(super) type AdlInfoX4 = unsafe extern "C" fn(*mut c_void, i32, *mut i32, *mut *mut AdapterInfoX2) -> i32;
 type AdlI2cXfer = unsafe extern "C" fn(*mut c_void, i32, *mut AdlI2c) -> i32;
 
 // shortcut: ADL's adapter list is allocated through this callback and never freed (a few KB per scan).
-extern "system" fn adl_alloc(size: i32) -> *mut c_void {
+pub(super) extern "system" fn adl_alloc(size: i32) -> *mut c_void {
     Box::leak(vec![0u8; size.max(0) as usize].into_boxed_slice()).as_mut_ptr().cast()
 }
 

@@ -39,6 +39,7 @@ const SRC_SMN: &str = "AMD SMU sensor (PawnIO)";
 const SRC_GPU: &str = "D3DKMT / PDH";
 const SRC_NVML: &str = "NVIDIA NVML";
 const SRC_KMT: &str = "D3DKMT adapter perf data";
+const SRC_ADL: &str = "AMD ADL performance log";
 const SRC_PDH_GPU: &str = "PDH GPU Adapter Memory";
 const SRC_COMMIT: &str = "GetPerformanceInfo";
 
@@ -280,6 +281,7 @@ impl Collector {
                 g.refresh(true);
                 let nv = self.nvidia.as_ref().map(|n| n.read()).unwrap_or_default();
                 let kmt = win::kmt::read_all();
+                let amd_fans = win::fans::amd_fan_percent();
                 // shortcut: PDH adapters are keyed by LUID, not PCI; only attributed when there is exactly one GPU.
                 let pdh_mem = if g.len() == 1 { self.pdh.as_ref().and_then(|p| p.gpu_memory()) } else { None };
                 let list = g
@@ -317,7 +319,10 @@ impl Collector {
                             max_core_clock_mhz: either(n.and_then(|r| r.max_core_clock_mhz), k.and_then(|k| k.max_core_clock_mhz), "MHz", now),
                             memory_clock_mhz: either(n.and_then(|r| r.memory_clock_mhz), k.and_then(|k| k.memory_clock_mhz), "MHz", now),
                             power_watts: sensor(n.and_then(|r| r.power_watts), "W"),
-                            fan_percent: sensor(n.and_then(|r| r.fan_percent), "%"),
+                            fan_percent: match (n.and_then(|r| r.fan_percent), amd_fans.iter().find(|a| a.0 == pci.to_string())) {
+                                (None, Some(a)) => Metric::ok(a.1, "%", SRC_ADL, now),
+                                (nv, _) => sensor(nv, "%"),
+                            },
                             // Only needed when there is no percentage.
                             fan_rpm: either(None, k.filter(|_| n.and_then(|r| r.fan_percent).is_none()).and_then(|k| k.fan_rpm), "RPM", now),
                             thermal_throttling: n.and_then(|r| r.thermal_throttle),
@@ -456,6 +461,10 @@ impl Collector {
     }
 
     fn disks(&mut self, now: u64) -> Option<DisksSnapshot> {
+        // A failed first listing must not leave the app without drives until restart (Storage, Updater).
+        if self.disks.is_none() {
+            self.disks = Disks::new_with_refreshed_list().ok();
+        }
         let disks = self.disks.as_mut()?;
         disks.refresh(true);
         let samples: Vec<_> = disks
@@ -589,6 +598,10 @@ pub fn spawn(app: AppHandle, shared: Shared, prefs: SharedPrefs, hist: SharedHis
                 if c.due(MEMORY_EVERY) { c.refresh_memory(now); }
                 if c.due(GPU_EVERY) { c.refresh_gpus(now); }
                 if c.due(TEMP_EVERY) { c.refresh_temperature(now); }
+                if c.due(GPU_EVERY) {
+                    let gpus = c.gpu.value.iter().flatten().filter_map(|g| Some((g.id.clone(), g.temperature_c.value?))).collect();
+                    win::fans::tick(c.temperature.value, gpus);
+                }
                 let p_now = prefs.lock().map(|p| p.clone()).unwrap_or_default();
                 let hu = p_now.language == "hu";
                 let tr = |en: &'static str, hu_text: &'static str| if hu { hu_text } else { en };
@@ -799,3 +812,4 @@ mod tests {
         assert_eq!(j["status"], "temporarily_unavailable");
     }
 }
+

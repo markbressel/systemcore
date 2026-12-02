@@ -6,7 +6,7 @@
   gap: $card-gap;
   align-items: start;
 
-  // Keep the detail panel beside the table until the sidebar collapses.
+  // Keep the detail panel beside the table until the window gets narrow.
   @include below($bp-standard) {
     grid-template-columns: minmax(0, 1fr) 280px;
   }

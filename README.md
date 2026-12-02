@@ -6,7 +6,7 @@
 
 **A fast, good-looking system monitor and PC control center for Windows 11.**
 Live CPU, GPU, memory, disk and network telemetry in a gaming-cockpit interface, an in-game overlay with FPS,
-RGB lighting control for PC parts and peripherals, display color profiles for games, a "will this game run?" check,
+RGB lighting control for PC parts and peripherals, BIOS-style fan curves with a 3D cooling map, display color profiles for games, a "will this game run?" check,
 one-click updates for all your programs, a gamer's app loadout, IT and gaming news, a speed test and a benchmark.
 
 <br />
@@ -26,26 +26,26 @@ one-click updates for all your programs, a gamer's app loadout, IT and gaming ne
 
 ---
 
-## What's new in 0.4.1
+## What's new in 0.4.2
 
-- **Games** page: every game installed from Steam, Epic and GOG with its cover, and a **performance mode** per game (graphics card, CPU priority, High performance power plan, fullscreen optimizations). Windows applies it every time the game starts.
-- **My PC** page: build your PC's look in 3D: case size (ITX to full tower) and style (glass, mesh, panoramic, open frame), liquid or air cooler, fans on every mount, vertical graphics card, memory, LED strip. **PC lighting** then shows *your* PC, ready to color.
-- **Display**: test pictures with *hold to see the original*, saturation on every graphics card, a lockable color-vision correction (protanopia, deuteranopia, tritanopia), resolution, refresh rate and scaling with a 15-second automatic undo.
-- **AMD and Intel graphics cards**: temperature, core and memory clock and fan speed.
-- **Analyze** any chart: open it large, zoom into a part and read the lowest, average and highest values.
-- **Network**: choose whether the internet goes through the cable or Wi-Fi. **Hardware** shows each adapter's type and speed; **Storage** shows how each drive is connected (NVMe, SATA, USB).
-- **Back** button on every page, FPS history per game, resizable requirement table with same-maker upgrade advice, better peripheral detection (wireless, Bluetooth, headsets).
-- **Fixes**: the installer now really installs the PawnIO driver; RGB no longer blinks when the window comes back; softer 3D lighting; long checks keep running when you switch pages.
+- **Cooling** page (Hardware): a **3D cooling map** of your PC with each part colored by its temperature (blue to red) and how much it cooled down or warmed up in the last 2 minutes. Point at a part to see its temperature.
+- **Fan curves like in the BIOS**, one each for the **graphics card**, the **processor cooler** and **all case fans**: drag five points, apply, and the curves come back at every start. AMD Radeon RX 5000 and newer use the driver's own fan curve; NVIDIA cards and the motherboard's fan headers (ITE IT8688E/IT8689E boards such as Gigabyte AORUS) work as administrator.
+- **Fan safety**: never below 30%, full speed from 88 °C, and every fan goes back to the driver or BIOS when SystemCore quits.
+- **New half-circle menu**: pick a section in the inner ring and its pages fan out around it. The tab on its edge folds the whole menu away for more room.
+- **Updater**: choose the drive or partition the updates download and unpack on.
+- **AMD graphics cards**: fan speed in percent with a moving bar; a stopped fan (zero-RPM mode) shows as 0 RPM.
+- **What's new in SystemCore** moved to the About page.
+- **Fixes**: Storage and Updater no longer stay on "loading" when Windows was slow to list the drives at start.
 
-Earlier: **0.4.0** added the game check, Updater, Loadout, News, About and more RGB hardware.
+Earlier: **0.4.1** added Games, My PC, display tools and AMD/Intel GPU sensors; **0.4.0** the game check, Updater, Loadout, News, About and more RGB hardware.
 
-All releases and their notes: [Releases](https://github.com/markbressel/systemcore/releases). The app's **News** page shows the same changelog.
+All releases and their notes: [Releases](https://github.com/markbressel/systemcore/releases). The app's **About** page shows the same changelog.
 
 ## Download and install
 
 1. Click **[Download for Windows](https://github.com/markbressel/systemcore/releases/latest)** and download `SystemCore_<version>_x64-setup.exe`.
 2. Run the installer. Windows SmartScreen may say *"Windows protected your PC"* because the installer is not code-signed with a paid certificate. Click **More info → Run anyway**.
-3. The installer also offers **PawnIO**, a small signed hardware driver used for RAM lighting and the Ryzen CPU temperature. It asks for administrator rights in its own prompt; if you decline, everything else still works (see [Hardware access](#hardware-access-pawnio)).
+3. The installer also offers **PawnIO**, a small signed hardware driver used for RAM lighting, the Ryzen CPU temperature and the motherboard's fan headers. It asks for administrator rights in its own prompt; if you decline, everything else still works (see [Hardware access](#hardware-access-pawnio)).
 4. Done. Future versions install from inside the app (see [Updates](#updates)).
 
 No account, no ads, no telemetry, no background services.
@@ -116,6 +116,12 @@ No account, no ads, no telemetry, no background services.
       <b>Game profiles</b>: one set of colors per game (e.g. <code>cs2.exe</code>), switched on automatically while the game is in front and back to the desktop settings after. Editing a profile shows it live.
     </td>
   </tr>
+  <tr>
+    <td colspan="2">
+      <b>Cooling</b>: a 3D cooling map of the PC you built on My PC. Processor, graphics card, motherboard (power stage and chipset) and the air in the case are colored by temperature, and the list beside it shows how far each part is above the case air and how much it cooled down or warmed up in the last 2 minutes.<br /><br />
+      Below it, <b>three fan curves like in the BIOS</b>: the graphics card (follows its own temperature), the processor cooler (follows the processor) and all case fans together (follow the hotter of processor and graphics card). Drag the five points; the card shows what the curve gives right now (e.g. "46 °C → 38%"), the measured speed and every header it drives. Curves never go below 30%, run at full speed from 88 °C, and hand the fans back to the driver or BIOS when SystemCore quits.
+    </td>
+  </tr>
 </table>
 
 **Taking the PC apart, step by step:**
@@ -150,7 +156,7 @@ No account, no ads, no telemetry, no background services.
   <tr>
     <td width="50%"><img src="docs/screenshots/updater.png" alt="Updater" /></td>
     <td width="50%">
-      <b>Updater</b>: every installed program with a newer version (the same list as <code>winget upgrade</code>), with current and new version, source and download size. A drive bar shows how full the Windows drive would get while updating and warns if space runs short.<br /><br />
+      <b>Updater</b>: every installed program with a newer version (the same list as <code>winget upgrade</code>), with current and new version, source and download size. Pick the drive or partition the updates download and unpack on (grouped by physical disk); its bar shows how full it would get and warns if space runs short. Programs still update where they are installed.<br /><br />
       <b>Update selected</b> installs them one at a time, silently, with a status per row. It keeps going while you use other pages; <b>Stop after this program</b> never interrupts an installer halfway.
     </td>
   </tr>
@@ -187,11 +193,11 @@ No account, no ads, no telemetry, no background services.
 <table>
   <tr>
     <td width="50%"><img src="docs/screenshots/news.png" alt="News" /></td>
-    <td width="50%"><b>News</b>: the latest IT, hardware and gaming news from HWSW, Index Tech, GameStar, Tom's Hardware, TechPowerUp, Ars Technica, PC Gamer and Eurogamer, filtered by topic and language. Driver news for your graphics card is marked. On the side: <b>What's new in SystemCore</b>, every version's changes.</td>
+    <td width="50%"><b>News</b>: the latest IT, hardware and gaming news from HWSW, Index Tech, GameStar, Tom's Hardware, TechPowerUp, Ars Technica, PC Gamer and Eurogamer, filtered by topic and language. Driver news for your graphics card is marked.</td>
   </tr>
   <tr>
     <td width="50%"><img src="docs/screenshots/about.png" alt="About" /></td>
-    <td width="50%"><b>About</b>: version, what SystemCore sends over the internet, and a <b>feedback form</b> for bug reports and ideas, sent straight to the developer (system details optional, without names or addresses).</td>
+    <td width="50%"><b>About</b>: version, <b>What's new in SystemCore</b> (every version's changes), what SystemCore sends over the internet, and a <b>feedback form</b> for bug reports and ideas, sent straight to the developer (system details optional, without names or addresses).</td>
   </tr>
 </table>
 
@@ -239,10 +245,11 @@ More families (Corsair, ASUS Aura, MSI Mystic Light, SteelSeries, HyperX, NZXT�
 
 ## Hardware access (PawnIO)
 
-Windows does not let ordinary programs read the Ryzen CPU temperature or talk to the motherboard's SMBus, where RAM lighting controllers sit. For these two features SystemCore uses [PawnIO](https://pawnio.eu), a signed open hardware-access driver also used by LibreHardwareMonitor and OpenRGB.
+Windows does not let ordinary programs read the Ryzen CPU temperature, talk to the motherboard's SMBus, where RAM lighting controllers sit, or drive the motherboard's fan headers. For these features SystemCore uses [PawnIO](https://pawnio.eu), a signed open hardware-access driver also used by LibreHardwareMonitor and OpenRGB.
 
 - The SystemCore installer runs the official PawnIO setup silently (it asks for administrator rights itself) and skips it when PawnIO is already installed. Uninstalling SystemCore leaves PawnIO in place, because other tools may use it.
-- RAM lighting and the CPU temperature need SystemCore to **run as administrator**; the PC lighting page offers a restart button.
+- RAM lighting, the CPU temperature and motherboard fan control need SystemCore to **run as administrator**; the PC lighting and Cooling pages offer a restart button.
+- Motherboard fans: only ITE IT8688E and IT8689E sensor chips are accepted. SystemCore saves the registers the BIOS set before its first write and writes exactly those back when a curve is reset or SystemCore quits.
 - Safety: controllers are identified with read-only checks first. SystemCore only ever writes color, mode and apply registers, never to the memory's SPD chip, never changes controller addresses and never saves to the controller's flash. On PCs with DDR5 memory it does not use the SMBus at all.
 - Graphics card lighting does not need PawnIO: it goes through the graphics driver, and only to the exact card models and addresses on the tested list.
 
@@ -284,7 +291,7 @@ npx tauri build      # NSIS installer in src-tauri/target/release/bundle/nsis/
 
 1. Bump the version in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json`, then `npm install --package-lock-only` so the lockfile follows.
 2. Refresh the screenshots: `npm run screenshots` from an administrator terminal (CPU temperature and RAM lighting) on a PC with RGB devices. It captures every page, tab, settings section, the 3D lighting steps and the overlay.
-3. Update this README (**What's new**, the feature sections, supported devices, data sources and limitations) and the in-app changelog in `src/features/news/changelog.ts` (rename the `next` entry to the new version).
+3. Update this README (**What's new**, the feature sections, supported devices, data sources and limitations) and the in-app changelog in `src/features/about/changelog.ts` (rename the `next` entry to the new version).
 4. Commit, then tag and push:
    ```powershell
    git tag vX.Y.Z
@@ -302,7 +309,7 @@ React pages (src/features/*)
        └─ src/lib/tauri.ts  ─ the only module that talks to Rust
             └─ Rust commands + events (telemetry:system | processes | disks)
                  ├─ collector.rs ─ one background thread on a fixed schedule
-                 └─ src-tauri/src/platform/windows ─ sysinfo, PDH, NVML, WMI, ETW, HID, PawnIO, GDI, NVAPI
+                 └─ src-tauri/src/platform/windows ─ sysinfo, PDH, NVML, WMI, ETW, HID, PawnIO, GDI, NVAPI, ADL
 ```
 
 - **Tech:** Tauri 2, Rust, React 19, TypeScript, SCSS (BEM, design tokens as CSS custom properties), three.js for the 3D lighting scenes (loaded only when those pages open). Fonts are bundled (Inter, JetBrains Mono, Chakra Petch) and icons come from `lucide-react`.
@@ -320,6 +327,8 @@ React pages (src/features/*)
 | Committed memory / commit limit | `GetPerformanceInfo` |
 | GPU dedicated and shared memory | PDH `GPU Adapter Memory` |
 | NVIDIA temperature, clocks, power, fan, VRAM | NVML (`nvml.dll` from the driver, loaded at runtime) |
+| AMD fan speed in percent, fan curve | ADL (`atiadlxx.dll` from the driver): Overdrive8 fan curve, performance log |
+| Motherboard fan speeds, temperatures and fan control | ITE IT8688E / IT8689E Super I/O through PawnIO's LpcIO module (administrator) |
 | CPU temperature | AMD Ryzen SMU sensor through PawnIO (administrator); else LibreHardwareMonitor's WMI namespace if it runs; else ACPI thermal zones |
 | Drive health and media type | WMI Storage Management (`MSFT_PhysicalDisk`) |
 | RAM modules | WMI `Win32_PhysicalMemory` |
@@ -335,7 +344,8 @@ React pages (src/features/*)
 ### Known limitations
 
 - **CPU temperature** without LibreHardwareMonitor needs PawnIO and administrator mode, and currently AMD Ryzen. Intel CPU temperature through PawnIO is planned.
-- **GPU temperature, clocks, power, fan and saturation** are NVIDIA-only for now.
+- **GPU power and saturation** are NVIDIA-only for now.
+- **Motherboard fan control** works on ITE IT8688E/IT8689E boards (e.g. Gigabyte AORUS). Header names and the processor/case split are known for the B550 AORUS ELITE family; on other boards header 1 counts as the CPU fan. Case and processor curves (and NVIDIA's) run while SystemCore is running; several fans on one header (splitter or hub) report one speed. Fans on a SATA-powered hub or the case's own controller cannot be controlled.
 - **FPS** needs SystemCore to run as administrator (**Settings → Gaming → Restart as administrator**): Windows only shares other programs' frame events with elevated apps. It counts the frames the game hands to Windows, so it matches PresentMon-style tools, not the in-game counter of every engine.
 - **Exclusive fullscreen** games draw over every window, including the overlay, and some load their own display colors. Use borderless or windowed mode.
 - **Dynamic Lighting** devices only take SystemCore's colors while SystemCore is the app in front (a Windows rule); SystemCore repaints them when you switch back.
@@ -348,7 +358,8 @@ React pages (src/features/*)
 
 ## Third-party software
 
-- [PawnIO](https://pawnio.eu) driver setup (freeware; its author allows redistributing the installer) and its modules from [PawnIO.Modules](https://github.com/namazso/PawnIO.Modules) (LGPL-2.1, unmodified; license text in `src-tauri/resources/pawnio/COPYING`).
+- [PawnIO](https://pawnio.eu) driver setup (freeware; its author allows redistributing the installer) and its modules from [PawnIO.Modules](https://github.com/namazso/PawnIO.Modules) release 0.2.12 (`SmbusPIIX4`, `SmbusI801`, `AMDFamily17`, `LpcIO`; LGPL-2.1, unmodified; license text in `src-tauri/resources/pawnio/COPYING`).
+- Fan control is SystemCore's own implementation; [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) (MPL-2.0) served as documentation for the ITE registers and board layouts, and AMD's [ADL SDK](https://github.com/GPUOpen-LibrariesAndSDKs/display-library) (MIT) for the Overdrive8 and performance-log interfaces.
 - [three.js](https://threejs.org) (MIT), [hidapi](https://github.com/ruabmbua/hidapi-rs) (MIT), [lucide](https://lucide.dev) icons (ISC) and the other open-source packages listed in `package.json` and `src-tauri/Cargo.toml`.
 - Lighting protocols are SystemCore's own implementation; the OpenRGB, openrazer and liquidctl projects were used as protocol documentation only. The graphics card allow list is generated from OpenRGB's list of tested cards.
 - Loadout icons are the publishers' own icons and trademarks, used only to identify their apps; a few vector logos come from [Simple Icons](https://simpleicons.org) (CC0).

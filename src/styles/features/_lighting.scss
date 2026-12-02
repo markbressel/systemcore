@@ -291,6 +291,7 @@
   }
 
   &:hover &__label,
+  &--hover &__label,
   &:focus-visible &__label {
     background: rgb(10 12 16 / 0.95);
     border-color: var(--spot-color);

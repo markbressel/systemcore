@@ -1,4 +1,4 @@
-import { Activity, CircuitBoard, Flame, Gamepad2, Gauge, HardDrive, History, Info, Keyboard, LayoutDashboard, Lightbulb, List, Monitor, Network, Newspaper, PcCase, PackageCheck, Swords, Rocket, Settings, type LucideIcon } from "lucide-react";
+import { Activity, AppWindow, CircuitBoard, Fan, Flame, Gamepad2, Gauge, HardDrive, History, Info, Keyboard, LayoutDashboard, Lightbulb, List, Monitor, Network, Newspaper, PcCase, PackageCheck, Swords, Rocket, Settings, Wrench, type LucideIcon } from "lucide-react";
 
 export interface NavPage {
   id: PageId;
@@ -6,11 +6,12 @@ export interface NavPage {
   icon: LucideIcon;
 }
 
-export type PageId = "overview" | "performance" | "history" | "processes" | "games" | "mypc" | "hardware" | "storage" | "network" | "lighting" | "peripherals" | "display" | "speedtest" | "benchmark" | "startup" | "updater" | "loadout" | "news" | "settings" | "about";
+export type PageId = "overview" | "performance" | "history" | "processes" | "games" | "mypc" | "hardware" | "storage" | "network" | "lighting" | "peripherals" | "display" | "fans" | "speedtest" | "benchmark" | "startup" | "updater" | "loadout" | "news" | "settings" | "about";
 
-export const NAV_SECTIONS: { title: string; pages: NavPage[] }[] = [
+export const NAV_SECTIONS: { title: string; icon: LucideIcon; pages: NavPage[] }[] = [
   {
     title: "Monitoring",
+    icon: Activity,
     pages: [
       { id: "overview", label: "Overview", icon: LayoutDashboard },
       { id: "performance", label: "Performance", icon: Activity },
@@ -20,6 +21,7 @@ export const NAV_SECTIONS: { title: string; pages: NavPage[] }[] = [
   },
   {
     title: "Hardware",
+    icon: CircuitBoard,
     pages: [
       { id: "hardware", label: "Hardware", icon: CircuitBoard },
       { id: "storage", label: "Storage", icon: HardDrive },
@@ -28,10 +30,12 @@ export const NAV_SECTIONS: { title: string; pages: NavPage[] }[] = [
       { id: "lighting", label: "PC lighting", icon: Lightbulb },
       { id: "peripherals", label: "Peripherals", icon: Keyboard },
       { id: "display", label: "Display", icon: Monitor },
+      { id: "fans", label: "Cooling", icon: Fan },
     ],
   },
   {
     title: "Tools",
+    icon: Wrench,
     pages: [
       { id: "games", label: "Games", icon: Gamepad2 },
       { id: "speedtest", label: "Speed Test", icon: Gauge },
@@ -43,6 +47,7 @@ export const NAV_SECTIONS: { title: string; pages: NavPage[] }[] = [
   },
   {
     title: "App",
+    icon: AppWindow,
     pages: [
       { id: "news", label: "News", icon: Newspaper },
       { id: "settings", label: "Settings", icon: Settings },

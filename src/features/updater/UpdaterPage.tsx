@@ -6,7 +6,9 @@ import { HardwareCard } from "../../components/hardware/HardwareCard";
 import { PageContainer } from "../../components/layout/PageContainer";
 import { formatBytes } from "../../lib/format";
 import { t } from "../../lib/i18n";
+import { updateSettings, useSettings } from "../../stores/settings";
 import { useTelemetry } from "../../stores/telemetry";
+import type { DiskInfo } from "../../types/telemetry";
 import { checkUpdates, runUpdates, stopUpdates, useUpdater, type RowStatus } from "../../stores/updater";
 
 const STATUS: Record<RowStatus["state"], [Tone, string]> = {
@@ -35,8 +37,18 @@ export function UpdaterPage() {
   const unknown = chosen.filter((p) => p.id in u.sizes && u.sizes[p.id] == null).length;
   const measuring = chosen.some((p) => !(p.id in u.sizes));
 
-  // Installers download to the Windows drive (temp folder) and most programs live there too.
-  const sys = disks?.disks.find((d) => /^c:/i.test(d.mountPoint));
+  // The partition installers download and unpack on: the user's pick, else the Windows drive.
+  const partitions = (disks?.disks ?? []).filter((d) => !d.removable && /^[a-z]:\\?$/i.test(d.mountPoint));
+  const picked = useSettings().updater.drive;
+  const windows = partitions.find((d) => /^c:/i.test(d.mountPoint));
+  const sys = partitions.find((d) => d.mountPoint === picked) ?? windows;
+  const drive = sys && sys !== windows ? sys.mountPoint : null;
+  // Partitions grouped by the physical disk they are on.
+  const groups = new Map<string, DiskInfo[]>();
+  for (const d of partitions) {
+    const key = [d.model ?? t("Disk"), d.bus, d.kind].filter(Boolean).join(" · ");
+    groups.set(key, [...(groups.get(key) ?? []), d]);
+  }
   const usedPct = sys ? ((sys.totalBytes - sys.availableBytes) / sys.totalBytes) * 100 : 0;
   const dlPct = sys ? Math.min(100 - usedPct, (download / sys.totalBytes) * 100) : 0;
   const freeAfter = sys ? sys.availableBytes - download : null;
@@ -71,9 +83,26 @@ export function UpdaterPage() {
           </span>
         </div>
         <div className="updater-summary__disk">
-          <span className="updater-summary__label">
-            <HardDrive className="button__icon" aria-hidden="true" /> {t("Windows drive")} {sys ? sys.mountPoint : ""}
-          </span>
+          <label className="updater-summary__label updater-summary__drive">
+            <HardDrive className="button__icon" aria-hidden="true" /> {t("Update on")}
+            <select
+              className="input"
+              value={sys?.mountPoint ?? ""}
+              disabled={u.running || !partitions.length}
+              onChange={(e) => updateSettings("updater", { drive: e.target.value === windows?.mountPoint ? null : e.target.value })}
+            >
+              {[...groups].map(([disk, parts]) => (
+                <optgroup key={disk} label={disk}>
+                  {parts.map((d) => (
+                    <option key={d.mountPoint} value={d.mountPoint}>
+                      {d.mountPoint.replace(/\\$/, "")} {d.name ? `(${d.name})` : ""} · {t("{free} free of {total}", { free: formatBytes(d.availableBytes), total: formatBytes(d.totalBytes) })}
+                      {d === windows ? ` · ${t("Windows")}` : ""}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
+          </label>
           {sys ? (
             <>
               <div className="metric-indicator metric-indicator--storage" role="img" aria-label={t("{used} % used, the update needs {size}", { used: usedPct.toFixed(0), size: formatBytes(download) })}>
@@ -95,7 +124,9 @@ export function UpdaterPage() {
               <span className={`updater-summary__sub${tight ? " u-danger" : ""}`}>
                 {tight
                   ? t("Little space would be left. Free up space on the Storage page first.")
-                  : t("Free space while updating. Installers are deleted afterwards, and new versions take about as much room as the old ones.")}
+                  : drive
+                    ? t("Installers download and unpack on {drive} and are deleted afterwards. Programs still update where they are installed.", { drive: drive.replace(/\\$/, "") })
+                    : t("Free space while updating. Installers are deleted afterwards, and new versions take about as much room as the old ones.")}
               </span>
             </>
           ) : (
@@ -113,7 +144,7 @@ export function UpdaterPage() {
               <Square className="button__icon" aria-hidden="true" /> {t("Stop after this program")}
             </button>
           ) : (
-            <button type="button" className="button button--primary" disabled={!chosen.length || u.checking} onClick={() => void runUpdates(chosen.map((p) => p.id))}>
+            <button type="button" className="button button--primary" disabled={!chosen.length || u.checking} onClick={() => void runUpdates(chosen.map((p) => p.id), drive)}>
               <Download className="button__icon" aria-hidden="true" /> {t("Update selected ({n})", { n: chosen.length })}
             </button>
           )

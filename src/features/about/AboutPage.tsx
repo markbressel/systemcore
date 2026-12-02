@@ -9,6 +9,7 @@ import { formatBytes } from "../../lib/format";
 import { getLanguage, t } from "../../lib/i18n";
 import { openLink, sendFeedback } from "../../lib/tauri";
 import { useHardware } from "../../stores/hardware";
+import { WhatsNew } from "./WhatsNew";
 
 const REPO = "https://github.com/markbressel/systemcore";
 
@@ -156,6 +157,8 @@ export function AboutPage() {
           </button>
         </div>
       </section>
+
+      <WhatsNew />
 
       <div className="about-grid">
         <FeedbackForm system={system} />

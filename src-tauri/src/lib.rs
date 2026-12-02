@@ -210,8 +210,18 @@ pub fn run() {
             commands::set_display_mode,
             commands::keep_display_mode,
             commands::revert_display_mode,
-            commands::set_rgb_color
+            commands::set_rgb_color,
+            commands::list_fans,
+            commands::set_fan_curve,
+            commands::reset_fan,
+            commands::board_temps
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running SystemCore");
+        .build(tauri::generate_context!())
+        .expect("error while running SystemCore")
+        .run(|_, e| {
+            // A fan left at a fixed speed must not outlive SystemCore.
+            if let tauri::RunEvent::Exit = e {
+                platform::windows::fans::reset_all();
+            }
+        });
 }

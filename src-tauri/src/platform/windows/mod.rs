@@ -17,6 +17,8 @@ pub mod asrock_smbus;
 pub mod gigabyte_smbus;
 pub mod gpu_rgb;
 pub mod kmt;
+pub mod fans;
+pub mod ite_fans;
 pub mod fso;
 pub mod games;
 pub mod game_tweaks;

@@ -59,7 +59,8 @@ export async function checkUpdates() {
 }
 
 /** Updates the given programs one after another. */
-export async function runUpdates(ids: string[]) {
+/** `drive`: the partition installers download and unpack on (null: the Windows temp folder). */
+export async function runUpdates(ids: string[], drive: string | null) {
   if (state.running || !ids.length) return;
   stopAfterCurrent = false;
   set({ running: true, status: { ...state.status, ...Object.fromEntries(ids.map((id) => [id, { state: "waiting" } as RowStatus])) } });
@@ -71,7 +72,7 @@ export async function runUpdates(ids: string[]) {
     }
     set({ status: { ...state.status, [id]: { state: "updating" } } });
     try {
-      await upgradePackage(id);
+      await upgradePackage(id, drive);
       set({ status: { ...state.status, [id]: { state: "done" } } });
     } catch (e) {
       set({ status: { ...state.status, [id]: { state: "failed", reason: String(e) } } });

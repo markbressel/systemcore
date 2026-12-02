@@ -25,6 +25,33 @@ export const listPeripherals = () => invoke<Peripheral[]>("list_peripherals");
 export const deviceReport = () => invoke<string>("device_report");
 export const listRgbDevices = () => invoke<RgbDevice[]>("list_rgb_devices");
 export const setRgbColor = (id: string, color: string) => invoke<void>("set_rgb_color", { id, color });
+/** Mirror of src-tauri/src/platform/windows/fans.rs. */
+export interface FanInfo {
+  /** A graphics card: its telemetry GPU id; motherboard groups: "cpu" and "case". */
+  id: string;
+  name: string;
+  kind: "gpu" | "cpu" | "case";
+  minPercent: number;
+  maxPercent: number;
+  minTemp: number;
+  maxTemp: number;
+  /** Motherboard groups: every header the curve drives. */
+  headers: string[];
+  /** Motherboard groups: the headers reporting a speed. */
+  members: { name: string; rpm: number }[];
+  /** The curve SystemCore runs; null while the driver / BIOS controls the fan. */
+  curve: { temp: number; percent: number }[] | null;
+}
+export interface FanList {
+  fans: FanInfo[];
+  /** Why motherboard fans are missing. */
+  caseError: string | null;
+}
+export const listFans = () => invoke<FanList>("list_fans");
+export const setFanCurve = (id: string, curve: { temp: number; percent: number }[]) => invoke<void>("set_fan_curve", { id, curve });
+export const resetFan = (id: string) => invoke<void>("reset_fan", { id });
+/** Named motherboard temperatures: system, system2, cpu, pcie, vrm, chipset (what the board has). */
+export const boardTemps = () => invoke<[string, number][]>("board_temps");
 export const getHardware = () => invoke<HardwareInfo>("get_hardware");
 export const startSpeedTest = () => invoke<SpeedProgress>("start_speed_test");
 export const cancelSpeedTest = () => invoke<void>("cancel_speed_test");
@@ -111,8 +138,8 @@ export interface Upgrade {
 export const listUpgrades = () => invoke<Upgrade[]>("list_upgrades");
 /** Installer download size in bytes, null when the source does not tell. */
 export const upgradeSize = (id: string) => invoke<number | null>("upgrade_size", { id });
-/** Updates one program silently; rejects with winget's reason. */
-export const upgradePackage = (id: string) => invoke<void>("upgrade_package", { id });
+/** Updates one program silently, downloading and unpacking on `drive` ("D:\\"; null: Windows temp); rejects with winget's reason. */
+export const upgradePackage = (id: string, drive: string | null) => invoke<void>("upgrade_package", { id, drive });
 /** Everything installed (name + winget id or handle). */
 export const listInstalled = () => invoke<{ name: string; id: string }[]>("list_installed");
 /** Installs one program silently; rejects with winget's reason. */

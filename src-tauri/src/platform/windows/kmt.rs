@@ -60,11 +60,17 @@ fn read(adapter: u32) -> Option<KmtGpu> {
         bus: addr.BusNumber,
         device: addr.DeviceNumber,
         temperature_c: perf.and_then(|p| celsius(p.Temperature)),
-        fan_rpm: perf.map(|p| p.FanRPM).filter(|&r| r > 0 && r < 20_000),
+        fan_rpm: perf.and_then(|p| fan_rpm(p.FanRPM, celsius(p.Temperature).is_some())),
         core_clock_mhz: node.and_then(|n| mhz(n.Frequency)),
         max_core_clock_mhz: node.and_then(|n| mhz(n.MaxFrequency)),
         memory_clock_mhz: perf.and_then(|p| mhz(p.MemoryFrequency)),
     })
+}
+
+/// 0 RPM is a stopped fan (zero-RPM mode, e.g. Radeon at idle) when the driver fills in the same report's
+/// temperature; without one it means "not reported".
+fn fan_rpm(rpm: u32, driver_reports: bool) -> Option<u32> {
+    (rpm < 20_000 && (rpm > 0 || driver_reports)).then_some(rpm)
 }
 
 /// The driver reports tenths of a degree; 0 means "not reported".
@@ -88,5 +94,13 @@ mod tests {
         assert_eq!(super::celsius(u32::MAX), None, "garbage");
         assert_eq!(super::mhz(0), None);
         assert_eq!(super::mhz(2_450_000_000), Some(2450));
+    }
+
+    #[test]
+    fn stopped_fan_is_a_reading() {
+        assert_eq!(super::fan_rpm(0, true), Some(0), "zero-RPM mode: the fan stands still");
+        assert_eq!(super::fan_rpm(0, false), None, "driver does not report fans");
+        assert_eq!(super::fan_rpm(1450, false), Some(1450));
+        assert_eq!(super::fan_rpm(65_535, true), None, "garbage");
     }
 }

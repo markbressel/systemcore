@@ -33,6 +33,19 @@
     color: var(--color-text-muted);
   }
 
+  // The partition picker sits in the label row; the select keeps normal text.
+  &__drive {
+    flex-wrap: wrap;
+
+    select {
+      flex: 1;
+      min-width: 220px;
+      max-width: 100%;
+      text-transform: none;
+      letter-spacing: normal;
+    }
+  }
+
   &__value {
     @include display-num;
     color: var(--color-text-primary);

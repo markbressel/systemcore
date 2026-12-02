@@ -254,6 +254,30 @@ pub fn get_history_fps_apps(minutes: u64, state: tauri::State<'_, crate::history
     state.lock().map(|q| crate::history::fps_apps(&q, since, now)).unwrap_or_default()
 }
 
+/// Graphics card and motherboard fans SystemCore can drive, with their curves.
+#[tauri::command]
+pub async fn list_fans() -> Result<win::fans::FanList, String> {
+    tauri::async_runtime::spawn_blocking(win::fans::list).await.map_err(|e| e.to_string())
+}
+
+/// Five-point fan curve; ranges and the safety floor are checked in `fans::set_curve`.
+#[tauri::command]
+pub async fn set_fan_curve(id: String, curve: win::fans::Curve) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || win::fans::set_curve(&id, curve)).await.map_err(|e| e.to_string())?
+}
+
+/// Named motherboard temperatures for the cooling map (empty without the sensor chip).
+#[tauri::command]
+pub async fn board_temps() -> Result<Vec<(&'static str, f32)>, String> {
+    tauri::async_runtime::spawn_blocking(win::fans::board_temps).await.map_err(|e| e.to_string())
+}
+
+/// Back to the driver's / BIOS's automatic fan control.
+#[tauri::command]
+pub async fn reset_fan(id: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || win::fans::reset(&id)).await.map_err(|e| e.to_string())?
+}
+
 #[tauri::command]
 pub fn is_elevated() -> bool {
     win::system::is_elevated()
