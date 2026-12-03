@@ -440,9 +440,9 @@ fn targets() -> (Vec<(Fan, Vec<Target>)>, Option<String>) {
         })
         .unwrap_or_default();
     out.extend(nvml().map(nv_list).unwrap_or_default().into_iter().map(|(i, f)| (f, vec![Target::Nvidia(i)])));
-    let case_error = match super::ite_fans::speeds() {
+    let case_error = match super::board_fans::speeds() {
         Ok(rpms) => {
-            let layout = super::ite_fans::layout();
+            let layout = super::board_fans::layout();
             let header_name = |i: usize| layout.header_names.get(i).map(|n| n.to_string()).unwrap_or_else(|| format!("FAN{}", i + 1));
             for (kind, name) in [("cpu", "Processor cooler"), ("case", "Case fans")] {
                 // Headers the board does not wire (beyond its name list) stay out; unknown boards keep them all.
@@ -494,8 +494,8 @@ pub fn list() -> FanList {
 
 /// Named motherboard temperatures ("system", "vrm", "chipset"...), for the cooling map.
 pub fn board_temps() -> Vec<(&'static str, f32)> {
-    let Ok(t) = super::ite_fans::temperatures() else { return vec![] };
-    super::ite_fans::layout().temps.iter().filter_map(|&(i, key)| Some((key, (*t.get(i)?)?))).collect()
+    let Ok(t) = super::board_fans::temperatures() else { return vec![] };
+    super::board_fans::layout().temps.iter().filter_map(|&(i, key)| Some((key, (*t.get(i)?)?))).collect()
 }
 
 /// Temperatures rise from point to point, speeds never fall, everything within the fan's ranges.
@@ -553,8 +553,8 @@ fn drive(targets: &[Target], percent: Option<u32>) -> Result<(), String> {
             Target::Amd(_) => Ok(()),
             Target::Nvidia(i) => nvml().ok_or_else(|| "NVIDIA driver not available".to_string()).and_then(|n| nv_apply(n, *i, percent)),
             Target::Header(i) => match percent {
-                Some(p) => super::ite_fans::set_duty(*i, p),
-                None => super::ite_fans::restore(*i),
+                Some(p) => super::board_fans::set_duty(*i, p),
+                None => super::board_fans::restore(*i),
             },
         };
         if result.is_ok() {

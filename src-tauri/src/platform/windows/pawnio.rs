@@ -252,7 +252,14 @@ impl SuperIo<'_> {
     pub fn inb(&self, port: u16) -> Result<u8, String> {
         self.m.exec("ioctl_pio_inb", &[port as u64], 1)?.first().map(|v| *v as u8).ok_or_else(|| "no data".into())
     }
+    /// Config port pair: slot 0 is 0x2E/0x2F, slot 1 is 0x4E/0x4F. Forgets the address ranges (`find_bars` again).
+    pub fn select_slot(&self, slot: u8) -> Result<(), String> {
+        self.m.exec("ioctl_select_slot", &[slot as u64], 0).map(|_| ())
+    }
     /// Config register (chip in config mode): byte, big-endian word, write.
+    pub fn reg_inb(&self, reg: u8) -> Result<u8, String> {
+        self.m.exec("ioctl_superio_inb", &[reg as u64], 1)?.first().map(|v| *v as u8).ok_or_else(|| "no data".into())
+    }
     pub fn reg_inw(&self, reg: u8) -> Result<u16, String> {
         self.m.exec("ioctl_superio_inw", &[reg as u64], 1)?.first().map(|v| *v as u16).ok_or_else(|| "no data".into())
     }

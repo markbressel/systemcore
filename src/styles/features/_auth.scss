@@ -1,0 +1,515 @@
+@use "../abstracts" as *;
+
+$login-ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+// Full-window sign-in screen after the splash; same backdrop as the splash so one fades into the other.
+.login {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: $space-3;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 50% 55%, var(--color-accent-soft) 0%, var(--color-bg-primary) 62%);
+  transition: opacity 420ms ease;
+
+  &::before {
+    @include triangle-pattern;
+    content: "";
+    position: absolute;
+    inset: 0;
+    mask-image: radial-gradient(ellipse at 50% 50%, transparent 30%, rgb(0 0 0 / 0.65) 100%);
+    pointer-events: none;
+    animation: login-fade 900ms ease both;
+  }
+
+  // Two slow, blurred accent lights drifting behind the panel.
+  &__glow {
+    position: absolute;
+    width: 460px;
+    height: 460px;
+    border-radius: 50%;
+    background: var(--color-accent);
+    filter: blur(120px);
+    opacity: 0.16;
+    pointer-events: none;
+
+    &--a {
+      top: 8%;
+      left: 18%;
+      animation: login-drift-a 14s ease-in-out infinite alternate;
+    }
+
+    &--b {
+      right: 14%;
+      bottom: 4%;
+      opacity: 0.1;
+      animation: login-drift-b 18s ease-in-out infinite alternate;
+    }
+  }
+
+  // ---- the panel: the app's .panel with bigger, animated HUD corners ----
+
+  &__card {
+    width: min(100%, 400px);
+    // Fixed size: switching between Log in and Sign up does not move anything.
+    height: min(590px, calc(100vh - 2 * #{$space-3}));
+    gap: 14px;
+    padding: 26px 28px 22px;
+    // Hidden, not auto: the entrance animations would flash a scrollbar.
+    overflow: hidden;
+    box-shadow:
+      0 24px 70px rgb(0 0 0 / 0.45),
+      0 0 0 1px rgb(240 120 50 / 0.06),
+      inset 0 1px 0 rgb(255 255 255 / 0.03);
+    animation: login-card-in 650ms $login-ease both;
+
+    &::before,
+    &::after {
+      width: 26px;
+      height: 26px;
+      animation: login-corner-in 700ms 250ms $login-ease both;
+    }
+
+    &--shake-0 {
+      animation: login-shake-0 420ms ease both;
+    }
+
+    &--shake-1 {
+      animation: login-shake-1 420ms ease both;
+    }
+
+    > *,
+    .login__form > * {
+      animation: login-rise 520ms calc(180ms + var(--i, 0) * 70ms) $login-ease both;
+    }
+  }
+
+  // A thin light sweeping across the top edge.
+  &__scan {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 40%;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--color-accent), transparent);
+    animation: login-scan 5s 600ms ease-in-out infinite !important;
+    pointer-events: none;
+  }
+
+  &__brand {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 2px;
+  }
+
+  &__logo-wrap {
+    position: relative;
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 54px;
+    height: 54px;
+  }
+
+  &__logo {
+    width: 48px;
+    height: 48px;
+    filter: drop-shadow(0 0 16px rgb(240 120 50 / 0.4));
+  }
+
+  &__wordmark {
+    font-family: $font-family-display;
+    font-size: 21px;
+    font-weight: 700;
+    letter-spacing: 0.22em;
+
+    span {
+      color: var(--color-accent);
+    }
+  }
+
+  &__subtitle {
+    @include label-caps;
+    margin-top: 3px;
+    color: var(--color-text-muted);
+    letter-spacing: 0.18em;
+  }
+
+  // ---- segmented tabs with a sliding thumb ----
+
+  &__tabs {
+    position: relative;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    padding: 3px;
+    background: var(--color-bg-primary);
+    border: 1px solid var(--color-border);
+    border-radius: $radius-md;
+  }
+
+  &__tab-thumb {
+    position: absolute;
+    top: 3px;
+    bottom: 3px;
+    left: 3px;
+    width: calc(50% - 3px);
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-bottom: 2px solid var(--color-accent);
+    border-radius: calc(#{$radius-md} - 2px);
+    transition: transform 320ms $login-ease;
+  }
+
+  &__tabs--signup &__tab-thumb {
+    transform: translateX(100%);
+  }
+
+  &__tab {
+    @include hover-transition(color);
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 34px;
+    color: var(--color-text-muted);
+    font-size: 13px;
+    font-weight: $weight-semibold;
+    background: none;
+    border: 0;
+    cursor: pointer;
+
+    svg {
+      width: 15px;
+      height: 15px;
+    }
+
+    &:hover,
+    &.is-active {
+      color: var(--color-text-primary);
+    }
+
+    &.is-active svg {
+      color: var(--color-accent);
+    }
+
+    &:focus-visible {
+      @include focus-ring;
+    }
+  }
+
+  // ---- fields ----
+
+  &__form {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  &__field {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  &__label {
+    @include label-caps(10px);
+    color: var(--color-text-muted);
+  }
+
+  &__control {
+    position: relative;
+    display: block;
+
+    .input {
+      height: 40px;
+      padding: 0 40px 0 36px;
+      background: var(--color-bg-primary);
+      transition:
+        border-color $duration-hover ease,
+        box-shadow 200ms ease;
+
+      &:focus-visible {
+        box-shadow: 0 0 0 3px var(--color-accent-soft);
+      }
+    }
+
+    &:focus-within .login__control-icon {
+      color: var(--color-accent);
+    }
+  }
+
+  &__control-icon {
+    position: absolute;
+    top: 50%;
+    left: 12px;
+    width: 15px;
+    height: 15px;
+    color: var(--color-text-muted);
+    transform: translateY(-50%);
+    transition: color 200ms ease;
+    pointer-events: none;
+  }
+
+  &__reveal {
+    @include hover-transition(color);
+    position: absolute;
+    top: 50%;
+    right: 6px;
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    color: var(--color-text-muted);
+    background: none;
+    border: 0;
+    border-radius: $radius-md;
+    transform: translateY(-50%);
+    cursor: pointer;
+
+    svg {
+      width: 15px;
+      height: 15px;
+    }
+
+    &:hover:not(:disabled) {
+      color: var(--color-text-primary);
+    }
+
+    &:disabled {
+      opacity: 0.35;
+      cursor: default;
+    }
+
+    &:focus-visible {
+      @include focus-ring;
+    }
+  }
+
+  // One slot, two contents stacked in the same cell: they slide and fade into each other.
+  &__swap {
+    display: grid;
+    min-height: 63px;
+  }
+
+  &__swap-item {
+    grid-area: 1 / 1;
+    opacity: 0;
+    transform: translateY(10px);
+    visibility: hidden;
+    transition:
+      opacity 260ms ease,
+      transform 360ms $login-ease,
+      visibility 0s 360ms;
+
+    &.is-shown {
+      opacity: 1;
+      transform: none;
+      visibility: visible;
+      transition:
+        opacity 260ms 90ms ease,
+        transform 360ms 90ms $login-ease,
+        visibility 0s;
+    }
+  }
+
+  &__options {
+    display: flex;
+    align-items: center;
+  }
+
+  &__check {
+    display: inline-flex;
+    align-items: center;
+    gap: $space-2;
+    color: var(--color-text-secondary);
+    font-size: 13px;
+    cursor: pointer;
+    user-select: none;
+
+    input {
+      width: 15px;
+      height: 15px;
+    }
+
+    &:hover {
+      color: var(--color-text-primary);
+    }
+  }
+
+  &__error {
+    min-height: 16px;
+    margin: -4px 0 0;
+    color: var(--color-danger);
+    font-size: $font-sm;
+  }
+
+  &__submit,
+  &__guest {
+    width: 100%;
+    min-height: 40px;
+  }
+
+  &__submit {
+    position: relative;
+    overflow: hidden;
+    letter-spacing: 0.04em;
+
+    // Light passing over the button on hover.
+    &::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(110deg, transparent 30%, rgb(255 255 255 / 0.22) 50%, transparent 70%);
+      transform: translateX(-100%);
+      transition: transform 600ms ease;
+    }
+
+    &:hover:not(:disabled)::after {
+      transform: translateX(100%);
+    }
+
+    &:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+  }
+
+  &__divider {
+    display: flex;
+    align-items: center;
+    gap: $space-3;
+    color: var(--color-text-muted);
+    @include label-caps(10px);
+
+    &::before,
+    &::after {
+      content: "";
+      flex: 1;
+      height: 1px;
+      background: var(--color-border);
+    }
+  }
+
+  &__note {
+    margin: auto 0 0;
+    text-align: center;
+    color: var(--color-text-muted);
+    font-size: 11px;
+  }
+
+  // ---- leaving: the panel lifts away, then the app appears ----
+
+  &--leaving {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  &--leaving &__card {
+    animation: login-card-out 420ms ease-in both;
+  }
+}
+
+@keyframes login-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes login-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(24px) scale(0.96);
+    filter: blur(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+
+@keyframes login-card-out {
+  to {
+    opacity: 0;
+    transform: translateY(-14px) scale(1.03);
+    filter: blur(3px);
+  }
+}
+
+@keyframes login-corner-in {
+  from {
+    width: 0;
+    height: 0;
+    opacity: 0;
+  }
+}
+
+@keyframes login-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+@keyframes login-scan {
+  0% {
+    transform: translateX(-100%);
+    opacity: 0;
+  }
+  10% {
+    opacity: 1;
+  }
+  45%,
+  100% {
+    transform: translateX(250%);
+    opacity: 0;
+  }
+}
+
+@keyframes login-drift-a {
+  to {
+    transform: translate(60px, 40px) scale(1.1);
+  }
+}
+
+@keyframes login-drift-b {
+  to {
+    transform: translate(-50px, -30px) scale(0.9);
+  }
+}
+
+@mixin shake-frames {
+  20% {
+    transform: translateX(-8px);
+  }
+  40% {
+    transform: translateX(7px);
+  }
+  60% {
+    transform: translateX(-5px);
+  }
+  80% {
+    transform: translateX(3px);
+  }
+}
+
+@keyframes login-shake-0 {
+  @include shake-frames;
+}
+
+@keyframes login-shake-1 {
+  @include shake-frames;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .login,
+  .login * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

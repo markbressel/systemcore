@@ -14,6 +14,19 @@ const item = (en: string, hu: string) => ({ en, hu });
 
 export const CHANGELOG: Release[] = [
   {
+    version: "0.4.3",
+    date: "2026-12-03",
+    title: { en: "Sign-in, profiles, Pro license and fan control on most boards", hu: "Bejelentkezés, profilok, Pro licenc és ventilátorvezérlés a legtöbb alaplapon" },
+    items: [
+      item("Sign-in screen after the splash: log in, sign up or continue as a guest; accounts stay on this PC, passwords are stored only as salted hashes, and SystemCore can remember your password", "Bejelentkező képernyő a nyitókép után: bejelentkezés, regisztráció vagy folytatás vendégként; a fiókok ezen a gépen maradnak, a jelszó csak sózott hash-ként tárolódik, és a SystemCore meg tudja jegyezni a jelszavad"),
+      item("Profile (App menu, or click your card under the logo): display name, picture or avatar color, banner, about me, start page after sign-in, password change, remembered sign-in, log out and account deletion", "Profil (App menü, vagy kattints a logó alatti kártyádra): megjelenített név, kép vagy avatarszín, banner, bemutatkozás, kezdőoldal bejelentkezés után, jelszócsere, megjegyzett belépés, kijelentkezés és fióktörlés"),
+      item("Profile achievements from what SystemCore already knows (sign-ins, benchmarks, game sessions), and a My PC card with your best scores and a Copy specs button", "Profil kitüntetések abból, amit a SystemCore már tud (bejelentkezések, benchmarkok, játékmenetek), és egy Gépem kártya a legjobb pontszámaiddal és Adatok másolása gombbal"),
+      item("SystemCore Pro: license keys can be activated on the Profile page; during early access every installation gets Pro free for a year", "SystemCore Pro: licenckulcs aktiválható a Profil oldalon; a korai hozzáférés alatt minden telepítés egy évig ingyen Pro"),
+      item("Motherboard fan control on most desktop boards: Nuvoton NCT67xx (ASUS, ASRock), Nuvoton NCT668x (MSI) and every ITE chip with 8-bit PWM (Gigabyte), on both Super I/O ports; MSI 800-series boards are not supported yet", "Alaplapi ventilátorvezérlés a legtöbb asztali alaplapon: Nuvoton NCT67xx (ASUS, ASRock), Nuvoton NCT668x (MSI) és minden 8 bites PWM-es ITE chip (Gigabyte), mindkét Super I/O porton; az MSI 800-as sorozat még nem támogatott"),
+      item("Clearer message when a PC has no fan controller programs can reach (laptops, many prebuilt PCs)", "Érthetőbb üzenet, ha a gépen nincs programból elérhető ventilátorvezérlő (laptopok, sok gyári gép)"),
+    ],
+  },
+  {
     version: "0.4.2",
     date: "2026-12-02",
     title: { en: "Cooling, fan curves and a new menu", hu: "Hűtés, ventilátorgörbék és új menü" },

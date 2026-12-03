@@ -26,18 +26,16 @@ one-click updates for all your programs, a gamer's app loadout, IT and gaming ne
 
 ---
 
-## What's new in 0.4.2
+## What's new in 0.4.3
 
-- **Cooling** page (Hardware): a **3D cooling map** of your PC with each part colored by its temperature (blue to red) and how much it cooled down or warmed up in the last 2 minutes. Point at a part to see its temperature.
-- **Fan curves like in the BIOS**, one each for the **graphics card**, the **processor cooler** and **all case fans**: drag five points, apply, and the curves come back at every start. AMD Radeon RX 5000 and newer use the driver's own fan curve; NVIDIA cards and the motherboard's fan headers (ITE IT8688E/IT8689E boards such as Gigabyte AORUS) work as administrator.
-- **Fan safety**: never below 30%, full speed from 88 °C, and every fan goes back to the driver or BIOS when SystemCore quits.
-- **New half-circle menu**: pick a section in the inner ring and its pages fan out around it. The tab on its edge folds the whole menu away for more room.
-- **Updater**: choose the drive or partition the updates download and unpack on.
-- **AMD graphics cards**: fan speed in percent with a moving bar; a stopped fan (zero-RPM mode) shows as 0 RPM.
-- **What's new in SystemCore** moved to the About page.
-- **Fixes**: Storage and Updater no longer stay on "loading" when Windows was slow to list the drives at start.
+- **Sign-in screen** after the splash: **log in**, **sign up** or **continue as a guest**. Accounts stay on this PC, passwords are stored only as salted hashes, and SystemCore can **remember your password**.
+- **Profile** (App menu, or click your card under the logo): display name, picture or avatar color, banner, a few words about you, the page to start on, password change, log out and account deletion.
+- **Achievements** worked out from what SystemCore already knows (sign-ins, benchmarks, game sessions), and a **My PC** card with your best benchmark scores and a **Copy specs** button.
+- **SystemCore Pro**: license keys can be activated on the Profile page. **During early access every installation gets Pro free for a year.**
+- **Motherboard fan control on most desktop boards**: Nuvoton NCT67xx (ASUS, ASRock), Nuvoton NCT668x (MSI) and every ITE chip with 8-bit PWM (Gigabyte), on both Super I/O ports. MSI 800-series boards are not supported yet.
+- A clearer message when a PC has no fan controller that programs can reach (laptops, many prebuilt PCs).
 
-Earlier: **0.4.1** added Games, My PC, display tools and AMD/Intel GPU sensors; **0.4.0** the game check, Updater, Loadout, News, About and more RGB hardware.
+Earlier: **0.4.2** added the Cooling page with fan curves and the half-circle menu; **0.4.1** Games, My PC, display tools and AMD/Intel GPU sensors; **0.4.0** the game check, Updater, Loadout, News, About and more RGB hardware.
 
 All releases and their notes: [Releases](https://github.com/markbressel/systemcore/releases). The app's **About** page shows the same changelog.
 
@@ -117,7 +115,8 @@ No account, no ads, no telemetry, no background services.
     </td>
   </tr>
   <tr>
-    <td colspan="2">
+    <td width="50%"><img src="docs/screenshots/cooling.png" alt="Cooling" /></td>
+    <td width="50%">
       <b>Cooling</b>: a 3D cooling map of the PC you built on My PC. Processor, graphics card, motherboard (power stage and chipset) and the air in the case are colored by temperature, and the list beside it shows how far each part is above the case air and how much it cooled down or warmed up in the last 2 minutes.<br /><br />
       Below it, <b>three fan curves like in the BIOS</b>: the graphics card (follows its own temperature), the processor cooler (follows the processor) and all case fans together (follow the hotter of processor and graphics card). Drag the five points; the card shows what the curve gives right now (e.g. "46 °C → 38%"), the measured speed and every header it drives. Curves never go below 30%, run at full speed from 88 °C, and hand the fans back to the driver or BIOS when SystemCore quits.
     </td>
@@ -188,6 +187,20 @@ No account, no ads, no telemetry, no background services.
   </tr>
 </table>
 
+### Sign-in, profile and Pro
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/login.png" alt="Sign-in" /></td>
+    <td width="50%"><b>Sign-in</b>: after the splash, log in, sign up or continue as a guest. Accounts are kept on this PC (no online account); passwords are stored only as salted PBKDF2 hashes. <b>Remember my password</b> fills in the sign-in next time.</td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/profile.png" alt="Profile" /></td>
+    <td width="50%"><b>Profile</b> (App menu, or the card under the logo): display name, picture or avatar color, banner, about me, the page SystemCore opens after sign-in, password change, remembered sign-in, log out and account deletion. <b>Achievements</b> come from what SystemCore already records, and <b>My PC</b> shows your parts, your best benchmark scores and copies the spec report.<br /><br />
+    <b>License</b>: Free, Pro (yearly) and Pro Lifetime. A license key is activated here and belongs to the PC, not to an account. <b>During early access every installation is Pro for a year from its first start.</b></td>
+  </tr>
+</table>
+
 ### News and About
 
 <table>
@@ -249,7 +262,7 @@ Windows does not let ordinary programs read the Ryzen CPU temperature, talk to t
 
 - The SystemCore installer runs the official PawnIO setup silently (it asks for administrator rights itself) and skips it when PawnIO is already installed. Uninstalling SystemCore leaves PawnIO in place, because other tools may use it.
 - RAM lighting, the CPU temperature and motherboard fan control need SystemCore to **run as administrator**; the PC lighting and Cooling pages offer a restart button.
-- Motherboard fans: only ITE IT8688E and IT8689E sensor chips are accepted. SystemCore saves the registers the BIOS set before its first write and writes exactly those back when a curve is reset or SystemCore quits.
+- Motherboard fans: only known sensor chips are accepted (ITE IT86xx/IT87xx with 8-bit PWM, Nuvoton NCT6779D–NCT6799D, NCT6683D/NCT6686D/NCT6687D; not yet MSI 800-series boards). SystemCore saves the registers the BIOS set before its first write and writes exactly those back when a curve is reset or SystemCore quits.
 - Safety: controllers are identified with read-only checks first. SystemCore only ever writes color, mode and apply registers, never to the memory's SPD chip, never changes controller addresses and never saves to the controller's flash. On PCs with DDR5 memory it does not use the SMBus at all.
 - Graphics card lighting does not need PawnIO: it goes through the graphics driver, and only to the exact card models and addresses on the tested list.
 
@@ -261,7 +274,7 @@ Every update is signed. The app refuses any installer that was not signed with t
 
 ## Privacy
 
-Everything is measured and shown locally. SystemCore has no account, no analytics and sends no telemetry. It makes only these network requests:
+Everything is measured and shown locally. Accounts and profiles exist only on this PC (there is no online account), license keys are checked offline, and SystemCore has no analytics and sends no telemetry. It makes only these network requests:
 
 - the **Speed Test**, and only when you start it (Cloudflare);
 - the **ping** reading: a TCP handshake to `1.1.1.1:443` every 2 seconds, without sending any data;
@@ -301,6 +314,19 @@ npx tauri build      # NSIS installer in src-tauri/target/release/bundle/nsis/
 
 The workflow needs the repository secret `TAURI_SIGNING_PRIVATE_KEY`, the updater signing key. Never commit it.
 
+The screenshot script sets your own accounts and license aside while it runs (backup in `%TEMP%\systemcore-screenshots-backup.json`) and writes them back at the end.
+
+### Pro license keys
+
+Keys are signed with an Ed25519 key that never leaves the developer's PC (`%USERPROFILE%\.tauri\systemcore-license.key`); the app only has the public half (`LICENSE_PUBLIC_KEY` in `src/features/license/license.ts`).
+
+```powershell
+node scripts/license-key.mjs issue "Buyer Name" lifetime     # Pro Lifetime
+node scripts/license-key.mjs issue "buyer@mail.com" yearly   # Pro for 12 months (add a number for other lengths)
+```
+
+Back up the key file and never commit it: without it no new keys can be made that released versions accept, and with it anyone can make keys. `init` creates it once and refuses to replace it.
+
 ## Architecture
 
 ```
@@ -328,7 +354,7 @@ React pages (src/features/*)
 | GPU dedicated and shared memory | PDH `GPU Adapter Memory` |
 | NVIDIA temperature, clocks, power, fan, VRAM | NVML (`nvml.dll` from the driver, loaded at runtime) |
 | AMD fan speed in percent, fan curve | ADL (`atiadlxx.dll` from the driver): Overdrive8 fan curve, performance log |
-| Motherboard fan speeds, temperatures and fan control | ITE IT8688E / IT8689E Super I/O through PawnIO's LpcIO module (administrator) |
+| Motherboard fan speeds, temperatures and fan control | ITE / Nuvoton Super I/O on port 0x2E or 0x4E through PawnIO's LpcIO module (administrator) |
 | CPU temperature | AMD Ryzen SMU sensor through PawnIO (administrator); else LibreHardwareMonitor's WMI namespace if it runs; else ACPI thermal zones |
 | Drive health and media type | WMI Storage Management (`MSFT_PhysicalDisk`) |
 | RAM modules | WMI `Win32_PhysicalMemory` |
@@ -343,9 +369,11 @@ React pages (src/features/*)
 
 ### Known limitations
 
+- **Accounts** live on one PC and are not synced; a forgotten password cannot be recovered (sign up again with another name).
+- **License keys** are checked offline: a key cannot be revoked, and the yearly plan is a key with an end date, not an automatic subscription. Online purchase is not open yet.
 - **CPU temperature** without LibreHardwareMonitor needs PawnIO and administrator mode, and currently AMD Ryzen. Intel CPU temperature through PawnIO is planned.
 - **GPU power and saturation** are NVIDIA-only for now.
-- **Motherboard fan control** works on ITE IT8688E/IT8689E boards (e.g. Gigabyte AORUS). Header names and the processor/case split are known for the B550 AORUS ELITE family; on other boards header 1 counts as the CPU fan. Case and processor curves (and NVIDIA's) run while SystemCore is running; several fans on one header (splitter or hub) report one speed. Fans on a SATA-powered hub or the case's own controller cannot be controlled.
+- **Motherboard fan control** works on boards with an ITE (Gigabyte) or Nuvoton (ASUS, ASRock, MSI) sensor chip; laptops and most prebuilt PCs do not expose their fans. Header names and the processor/case split are known for the B550 AORUS ELITE family; elsewhere the chip's usual wiring is assumed (ITE: header 1, Nuvoton NCT67xx: header 2, MSI: CPU fan and pump are the processor cooler). Case and processor curves (and NVIDIA's) run while SystemCore is running; several fans on one header (splitter or hub) report one speed. Fans on a SATA-powered hub or the case's own controller cannot be controlled.
 - **FPS** needs SystemCore to run as administrator (**Settings → Gaming → Restart as administrator**): Windows only shares other programs' frame events with elevated apps. It counts the frames the game hands to Windows, so it matches PresentMon-style tools, not the in-game counter of every engine.
 - **Exclusive fullscreen** games draw over every window, including the overlay, and some load their own display colors. Use borderless or windowed mode.
 - **Dynamic Lighting** devices only take SystemCore's colors while SystemCore is the app in front (a Windows rule); SystemCore repaints them when you switch back.

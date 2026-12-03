@@ -1,5 +1,10 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { IgnitionSplash } from "../features/splash/IgnitionSplash";
+import { LoginScreen, type User } from "../features/auth/LoginScreen";
+import { ProfilePage } from "../features/profile/ProfilePage";
+import { startLicense } from "../stores/license";
+import { getAccounts } from "../stores/accounts";
+import { findPage } from "../components/layout/navigation";
 import { AppShell } from "../components/layout/AppShell";
 import { LoadingState, PageErrorBoundary } from "../components/feedback/States";
 import type { PageId } from "../components/layout/navigation";
@@ -39,6 +44,8 @@ export function App() {
   const [perfTab, setPerfTab] = useState<PerfTab>("cpu");
   const [starting, setStarting] = useState(true);
   const finishStart = useCallback(() => setStarting(false), []);
+  // Asked on every start, after the splash; nothing else is shown until then.
+  const [user, setUser] = useState<User | null>(null);
 
   useEffect(startTelemetry, []);
   useEffect(startUpdateChecks, []);
@@ -47,6 +54,7 @@ export function App() {
   useEffect(startJournal, []);
   useEffect(startLighting, []);
   useEffect(startDisplay, []);
+  useEffect(startLicense, []);
 
   const navigate = (p: PageId) => {
     if (p === page) return;
@@ -60,6 +68,24 @@ export function App() {
       }
     : null;
 
+  // Signed in: start on the account's chosen page (if it still exists).
+  const enter = (u: User) => {
+    setUser(u);
+    const start = getAccounts().find((a) => a.username === u.name)?.startPage as PageId | undefined;
+    try {
+      if (start) setPage((findPage(start), start));
+    } catch {
+      // a page that no longer exists: stay on the Overview
+    }
+  };
+
+  // Back to the sign-in screen; the next user starts on the Overview.
+  const logout = () => {
+    setUser(null);
+    setPage("overview");
+    setHistory([]);
+  };
+
   const openPerformance = (tab: PerfTab) => {
     setPerfTab(tab);
     navigate("performance");
@@ -68,7 +94,8 @@ export function App() {
   return (
     <>
     {starting && <IgnitionSplash onDone={finishStart} />}
-    <AppShell page={page} onNavigate={navigate} onBack={back}>
+    {!user ? <LoginScreen onEnter={enter} /> : (
+    <AppShell page={page} onNavigate={navigate} onBack={back} user={user} onLogout={logout}>
       {/* key: a fresh boundary per page, so leaving a broken page clears the error. */}
       <PageErrorBoundary key={page}>
       {page === "overview" && <OverviewPage onNavigate={navigate} onOpenPerformance={openPerformance} />}
@@ -91,8 +118,10 @@ export function App() {
       {page === "loadout" && <LoadoutPage />}
       {page === "startup" && <StartupPage />}
       {page === "settings" && <SettingsPage />}
+      {page === "profile" && <ProfilePage user={user} onLogout={logout} onNavigate={navigate} />}
       </PageErrorBoundary>
     </AppShell>
+    )}
     </>
   );
 }

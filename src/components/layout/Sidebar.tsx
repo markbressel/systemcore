@@ -1,6 +1,12 @@
 import { getVersion } from "@tauri-apps/api/app";
 import { useEffect, useState, type KeyboardEvent } from "react";
+import { LogIn, LogOut } from "lucide-react";
 import logo from "../../assets/logo.png";
+import { shownName } from "../../features/auth/accounts";
+import type { User } from "../../features/auth/LoginScreen";
+import { Avatar } from "../../features/profile/Avatar";
+import { useAccount } from "../../stores/accounts";
+import { useLicense } from "../../stores/license";
 import { t } from "../../lib/i18n";
 import { NAV_SECTIONS, type PageId } from "./navigation";
 import { polar, slice, spread, VIEW_H, VIEW_W } from "./radial";
@@ -9,6 +15,8 @@ import { SystemStatus } from "./SystemStatus";
 interface Props {
   active: PageId;
   onSelect: (p: PageId) => void;
+  user: User;
+  onLogout: () => void;
 }
 
 // Radii (viewBox units): the core, the ring of sections, the ring of pages.
@@ -27,7 +35,7 @@ const press = (fn: () => void) => (e: KeyboardEvent) => {
  * Half-circle menu on the sidebar's left edge: the core (logo), a ring of the four sections, and an outer ring
  * that fans out the pages of the picked section (the active page's section until the user picks another).
  */
-export function Sidebar({ active, onSelect }: Props) {
+export function Sidebar({ active, onSelect, user, onLogout }: Props) {
   const [version, setVersion] = useState<string | null>(null);
   useEffect(() => {
     getVersion().then(setVersion).catch(() => {});
@@ -38,6 +46,8 @@ export function Sidebar({ active, onSelect }: Props) {
   const [open, setOpen] = useState<string | null>(null);
   useEffect(() => setOpen(null), [active]);
   const activeSection = NAV_SECTIONS.find((s) => s.pages.some((p) => p.id === active))!;
+  const account = useAccount(user.name);
+  const pro = useLicense().status === "pro";
   const shown = NAV_SECTIONS.find((s) => s.title === open) ?? activeSection;
   const sectionSlices = spread(NAV_SECTIONS.length);
   const pageSlices = spread(shown.pages.length);
@@ -49,6 +59,22 @@ export function Sidebar({ active, onSelect }: Props) {
         <span className="sidebar__wordmark">
           SYSTEM<span>CORE</span>
         </span>
+      </div>
+      <div className={`profile${account ? "" : " profile--guest"}${active === "profile" ? " profile--active" : ""}`}>
+        {/* The whole card opens the profile; the button on the right signs out (or in). */}
+        <button type="button" className="profile__open" onClick={() => onSelect("profile")} aria-label={t("Open profile")} title={t("Open profile")}>
+          <Avatar account={account} size={38} className="profile__avatar" />
+          <span className="profile__text">
+            <span className="profile__name">{account ? shownName(account) : t("Guest")}</span>
+            <span className="profile__kind">
+              <span className="profile__dot" aria-hidden="true" />
+              {pro ? t("Pro") : account ? t("Local account") : t("Not signed in")}
+            </span>
+          </span>
+        </button>
+        <button type="button" className="profile__action" onClick={onLogout} aria-label={user.name ? t("Log out") : t("Log in")} title={user.name ? t("Log out") : t("Log in")}>
+          {user.name ? <LogOut aria-hidden="true" /> : <LogIn aria-hidden="true" />}
+        </button>
       </div>
       <nav className="sidebar__navigation" aria-label={t("Main")}>
         <svg

@@ -12,7 +12,19 @@ const SIZE = { width: 1600, height: 1000 };
 const OUT = "docs/screenshots";
 
 // Browser-side helpers (run inside the app page).
-const nav = (label) => `document.querySelector('.sidebar__navigation button[aria-label="${label}"]')?.click()`;
+// The half-circle menu only shows the open section's pages: open sections one by one until the page appears.
+const nav = (label) => `(async () => {
+  const click = (el) => el && el.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+  const page = () => document.querySelector('.radial__page[aria-label=${JSON.stringify(label)}]');
+  for (const section of [null, ...document.querySelectorAll(".radial__section")]) {
+    if (section) {
+      click(section);
+      await new Promise((r) => setTimeout(r, 150));
+    }
+    if (page()) return click(page());
+  }
+  throw new Error("no menu page " + ${JSON.stringify(label)});
+})()`;
 const tab = (text) => `[...document.querySelectorAll('[role=tab]')].find((b) => b.textContent.trim() === ${JSON.stringify(text)})?.click()`;
 const hotspot = (text) => `[...document.querySelectorAll('.hotspot')].find((b) => b.querySelector('.hotspot__label')?.textContent.trim() === ${JSON.stringify(text)})?.click()`;
 // React-controlled input: set the value through the native setter so React sees it, then submit its form.
@@ -38,6 +50,7 @@ const SHOTS = [
   ["peripherals", [nav("Peripherals")], 4500],
   ["peripherals-device", [hotspot("Mouse")], 2500],
   ["display", [nav("Display")], 2500],
+  ["cooling", [nav("Cooling")], 4000],
   ["speedtest", [nav("Speed Test")], 2000],
   ["benchmark", [nav("Benchmark")], 2000],
   // Steps may be promises (awaited): wait for the Steam results before scrolling to them.
@@ -59,6 +72,7 @@ const SHOTS = [
   ["loadout", [nav("Loadout")], 15000],
   ["games", [nav("Games")], 6000],
   ["news", [nav("News")], 5000],
+  ["profile", ["document.querySelector('.profile__open')?.click()"], 2000],
   ["about", [nav("About")], 2500],
   ["settings", [nav("Settings"), tab("Startup & tray")], 2000],
   ["settings-overlay", [tab("Overlay")], 1500],
@@ -110,14 +124,14 @@ async function connect(url) {
   return { send, run, close: () => ws.close() };
 }
 
-/** SystemCore's windows: the main one has the sidebar, the overlay does not. */
+/** SystemCore's windows: the main one has the sign-in screen or the sidebar, the overlay neither. */
 async function findWindow(main, tries = 600) {
   for (let i = 0; i < tries; i++) {
     try {
       const targets = await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json();
       for (const t of targets.filter((t) => t.type === "page" && t.url.includes("localhost:1420"))) {
         const c = await connect(t.webSocketDebuggerUrl);
-        if ((await c.run("!!document.querySelector('.sidebar__navigation')")) === main) return c;
+        if ((await c.run("!!document.querySelector('.sidebar__navigation, .login')")) === main) return c;
         c.close();
       }
     } catch {
@@ -139,9 +153,20 @@ const setLanguage = (lang) => `(() => { const s = JSON.parse(localStorage.getIte
   s.appearance = { ...s.appearance, language: ${JSON.stringify(lang)} }; if (s.appearance.language === null) delete s.appearance.language;
   localStorage.setItem("${KEY}", JSON.stringify(s)); return before; })()`;
 
+// The developer's own accounts and license stay out of the pictures: set aside for the run (and backed up to a file
+// in case the run breaks), written back at the end.
+const PRIVATE = ["systemcore.accounts", "systemcore.rememberLogin", "systemcore.license"];
+const BACKUP = join(tmpdir(), "systemcore-screenshots-backup.json");
+const restorePrivate = (saved) => `(${saved}).forEach(([k, v]) => (v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v)))`;
+
+let c;
+let stashed = null;
 try {
-  let c = await findWindow(true);
+  c = await findWindow(true);
   const original = await c.run(setLanguage("en"));
+  stashed = await c.run(`JSON.stringify(${JSON.stringify(PRIVATE)}.map((k) => [k, localStorage.getItem(k)]))`);
+  writeFileSync(BACKUP, stashed);
+  await c.run(`${JSON.stringify(PRIVATE)}.forEach((k) => localStorage.removeItem(k))`);
   await c.run("location.reload()");
   c.close();
   await sleep(3000);
@@ -149,6 +174,16 @@ try {
   await c.send("Emulation.setDeviceMetricsOverride", { ...SIZE, deviceScaleFactor: 1, mobile: false });
   await sleep(9000); // ignition splash + first telemetry samples + device scan
   mkdirSync(OUT, { recursive: true });
+
+  // The sign-in screen (both tabs), then on as a guest.
+  if (!ONLY || ONLY.has("login")) await shot(c, "login");
+  if (!ONLY || ONLY.has("login-signup")) {
+    await c.run(tab("Sign up"));
+    await sleep(800);
+    await shot(c, "login-signup");
+  }
+  await c.run("document.querySelector('.login__guest')?.click()");
+  await sleep(1500);
 
   for (const [file, steps, settle] of SHOTS.filter(([f]) => !ONLY || ONLY.has(f))) {
     for (const s of steps) await c.run(s);
@@ -161,7 +196,17 @@ try {
   // arguments), so docs/screenshots/overlay.png is taken separately: normal start, Ctrl+Shift+O, screen capture.
 
   if (original !== "en") await c.run(setLanguage(original)); // null: back to "follow Windows"
-  c.close();
 } finally {
+  if (c && stashed) {
+    try {
+      await c.run(restorePrivate(stashed));
+      // WebView2 writes localStorage to disk a few seconds later; a kill before that loses the change.
+      await sleep(15000);
+      console.log("accounts and license restored");
+    } catch (e) {
+      console.error(`Could not restore the accounts and license; they are saved in ${BACKUP}`, e);
+    }
+  }
+  c?.close();
   stopApp();
 }

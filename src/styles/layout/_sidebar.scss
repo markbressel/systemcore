@@ -50,6 +50,7 @@
   }
 
   &__navigation {
+    margin-top: $space-2;
     position: relative;
     z-index: 1;
     display: flex;
@@ -71,6 +72,129 @@
     @include mono-num;
     color: var(--color-text-muted);
     font-size: $font-xs;
+  }
+}
+
+// The signed-in user, under the brand: avatar, name, account kind, log out / log in.
+.profile {
+  @include surface(var(--color-bg-tertiary));
+  @include hud-corners(10px);
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: $space-3;
+  margin: $space-4 $space-4 0;
+  padding: 10px $space-3;
+  animation: profile-in 450ms cubic-bezier(0.22, 1, 0.36, 1) both;
+
+  // The card's main part is a button (opens the profile); reset its look.
+  &__open {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: $space-3;
+    min-width: 0;
+    padding: 0;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    background: none;
+    border: 0;
+    cursor: pointer;
+
+    &:focus-visible {
+      @include focus-ring;
+    }
+  }
+
+  &__avatar {
+    flex: none;
+    font-size: 17px;
+    transition: transform 200ms ease;
+  }
+
+  &__open:hover &__avatar {
+    transform: scale(1.06);
+  }
+
+  &__open:hover &__name {
+    color: var(--color-accent);
+  }
+
+  &--active {
+    border-color: var(--color-accent);
+    box-shadow: 0 0 0 1px var(--color-accent-soft), 0 0 18px rgb(240 120 50 / 0.12);
+  }
+
+  &__text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  &__name {
+    @include truncate;
+    @include hover-transition(color);
+    color: var(--color-text-primary);
+    font-weight: $weight-semibold;
+  }
+
+  &__kind {
+    @include label-caps(10px);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--color-text-muted);
+  }
+
+  &__dot {
+    width: 6px;
+    height: 6px;
+    background: var(--color-success);
+    border-radius: 50%;
+  }
+
+  &--guest &__dot {
+    background: var(--color-text-muted);
+  }
+
+  &__action {
+    @include hover-transition(color, background, border-color);
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    color: var(--color-text-muted);
+    background: none;
+    border: 1px solid transparent;
+    border-radius: $radius-md;
+    cursor: pointer;
+
+    svg {
+      width: 16px;
+      height: 16px;
+    }
+
+    &:hover {
+      color: var(--color-accent);
+      background: var(--color-surface);
+      border-color: var(--color-border);
+    }
+
+    &:focus-visible {
+      @include focus-ring;
+    }
+  }
+}
+
+@keyframes profile-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
   }
 }
 

@@ -1,6 +1,6 @@
 [package]
 name = "systemcore"
-version = "0.4.2"
+version = "0.4.3"
 description = "SystemCore - desktop system monitor"
 edition = "2021"
 

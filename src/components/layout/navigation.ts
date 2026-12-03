@@ -1,4 +1,4 @@
-import { Activity, AppWindow, CircuitBoard, Fan, Flame, Gamepad2, Gauge, HardDrive, History, Info, Keyboard, LayoutDashboard, Lightbulb, List, Monitor, Network, Newspaper, PcCase, PackageCheck, Swords, Rocket, Settings, Wrench, type LucideIcon } from "lucide-react";
+import { Activity, AppWindow, CircuitBoard, Fan, Flame, Gamepad2, Gauge, HardDrive, History, Info, Keyboard, LayoutDashboard, Lightbulb, List, Monitor, Network, Newspaper, PcCase, PackageCheck, Swords, Rocket, Settings, UserRound, Wrench, type LucideIcon } from "lucide-react";
 
 export interface NavPage {
   id: PageId;
@@ -6,7 +6,7 @@ export interface NavPage {
   icon: LucideIcon;
 }
 
-export type PageId = "overview" | "performance" | "history" | "processes" | "games" | "mypc" | "hardware" | "storage" | "network" | "lighting" | "peripherals" | "display" | "fans" | "speedtest" | "benchmark" | "startup" | "updater" | "loadout" | "news" | "settings" | "about";
+export type PageId = "overview" | "performance" | "history" | "processes" | "games" | "mypc" | "hardware" | "storage" | "network" | "lighting" | "peripherals" | "display" | "fans" | "speedtest" | "benchmark" | "startup" | "updater" | "loadout" | "news" | "settings" | "about" | "profile";
 
 export const NAV_SECTIONS: { title: string; icon: LucideIcon; pages: NavPage[] }[] = [
   {
@@ -49,6 +49,7 @@ export const NAV_SECTIONS: { title: string; icon: LucideIcon; pages: NavPage[] }
     title: "App",
     icon: AppWindow,
     pages: [
+      { id: "profile", label: "Profile", icon: UserRound },
       { id: "news", label: "News", icon: Newspaper },
       { id: "settings", label: "Settings", icon: Settings },
       { id: "about", label: "About", icon: Info },
