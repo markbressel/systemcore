@@ -22,6 +22,7 @@ const NETWORK_USE: [string, string][] = [
   ["Game covers", "Steam's image server, for Steam games on the Games page"],
   ["Updates", "GitHub, where new versions are published"],
   ["Updater and Loadout", "Windows Package Manager and the programs' own download servers, when you check or install"],
+  ["Account", "the SystemCore server, which keeps your account and profile when you sign in"],
   ["Feedback", "Formspree, which forwards your message to the developer by e-mail"],
 ];
 

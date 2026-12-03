@@ -1,67 +1,155 @@
-// Local accounts and the remembered login, in localStorage; every view (sign-in, sidebar, profile) reads them here so
-// a change shows everywhere at once.
+// The signed-in account, from the SystemCore server; every view (sign-in, sidebar, profile) reads it here so a change
+// shows everywhere at once. "Remember my password" keeps the server's sign-in token on this PC, never the password.
 import { useSyncExternalStore } from "react";
-import { remember, type Account, type Remembered } from "../features/auth/accounts";
+import { api } from "../lib/api";
+import type { Account } from "../features/auth/accounts";
+import { verifyKey } from "../features/license/license";
+import { setAccountLicense } from "./license";
 
-const ACCOUNTS_KEY = "systemcore.accounts";
-const REMEMBER_KEY = "systemcore.rememberLogin";
+const REMEMBER_KEY = "systemcore.session";
 
-function load<T>(key: string, fallback: T): T {
+/** A user as the server sends it. */
+interface ServerUser {
+  username: string;
+  display_name: string | null;
+  bio: string | null;
+  color: string | null;
+  avatar: string | null;
+  banner: string | null;
+  start_page: string | null;
+  created_at: string;
+  last_login_at: string | null;
+  login_count: number;
+  license_key: string | null;
+}
+
+const toAccount = (u: ServerUser): Account => ({
+  username: u.username,
+  displayName: u.display_name ?? undefined,
+  bio: u.bio ?? undefined,
+  color: u.color ?? undefined,
+  avatar: u.avatar ?? undefined,
+  banner: u.banner ?? undefined,
+  startPage: u.start_page ?? undefined,
+  createdAt: Date.parse(u.created_at),
+  lastLoginAt: u.last_login_at ? Date.parse(u.last_login_at) : undefined,
+  loginCount: u.login_count,
+});
+
+/** The server's name for each profile field the app can change. */
+const SERVER_FIELDS = { displayName: "display_name", bio: "bio", color: "color", avatar: "avatar", banner: "banner", startPage: "start_page" } as const;
+export type ProfilePatch = Partial<Pick<Account, keyof typeof SERVER_FIELDS>>;
+
+type Remembered = { username: string; token: string };
+
+function loadRemembered(): Remembered | null {
   try {
-    return JSON.parse(localStorage.getItem(key) ?? "null") ?? fallback;
+    const r = JSON.parse(localStorage.getItem(REMEMBER_KEY) ?? "null");
+    return typeof r?.username === "string" && typeof r?.token === "string" ? r : null;
   } catch {
-    return fallback;
+    return null;
   }
 }
 
-/** Throws when the browser refuses (e.g. storage full with a big picture), so the caller can say so. */
-function store(key: string, value: unknown) {
-  if (value == null) localStorage.removeItem(key);
-  else localStorage.setItem(key, JSON.stringify(value));
-}
-
-let accounts: Account[] = load(ACCOUNTS_KEY, []);
-let remembered: Remembered | null = load(REMEMBER_KEY, null);
+let account: Account | null = null;
+let token: string | null = null;
+let remembered = loadRemembered();
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
 const subscribe = (l: () => void) => (listeners.add(l), () => listeners.delete(l));
 
-export const getAccounts = () => accounts;
-export const getRemembered = () => remembered;
+export const getAccount = () => account;
+/** The name of the remembered account, to fill in on the sign-in screen. */
+export const getRememberedName = () => remembered?.username ?? null;
 
-export function setAccounts(next: Account[]) {
-  store(ACCOUNTS_KEY, next);
-  accounts = next;
+/** Keeps (or forgets) the current sign-in on this PC. */
+export function setRemembered(on: boolean) {
+  remembered = on && account && token ? { username: account.username, token } : null;
+  if (remembered) localStorage.setItem(REMEMBER_KEY, JSON.stringify(remembered));
+  else localStorage.removeItem(REMEMBER_KEY);
   emit();
 }
 
-export function setRemembered(a: Account | null) {
-  remembered = a && remember(a);
+/** Takes the server's answer about the signed-in user: profile and license. */
+function apply(u: ServerUser): Account {
+  account = toAccount(u);
+  setAccountLicense(u.license_key);
+  emit();
+  return account;
+}
+
+function signedIn(r: { token: string; user: ServerUser }, rememberMe: boolean): Account {
+  token = r.token;
+  apply(r.user);
+  setRemembered(rememberMe);
+  return account!;
+}
+
+export async function logIn(username: string, password: string, rememberMe: boolean): Promise<Account> {
+  return signedIn(await api("POST", "/login", { username: username.trim(), password }), rememberMe);
+}
+
+export async function signUp(username: string, password: string, rememberMe: boolean): Promise<Account> {
+  return signedIn(await api("POST", "/register", { username: username.trim(), password }), rememberMe);
+}
+
+/** Signs in with the remembered token; forgets it when the server no longer accepts it. */
+export async function resume(rememberMe: boolean): Promise<Account> {
+  if (!remembered) throw new Error("Wrong username or password");
   try {
-    store(REMEMBER_KEY, remembered);
-  } catch {
-    // Not remembered; signing in still works.
+    return signedIn({ token: remembered.token, user: await api("POST", "/resume", undefined, remembered.token) }, rememberMe);
+  } catch (e) {
+    if ((e as { status?: number }).status === 401) {
+      remembered = null;
+      localStorage.removeItem(REMEMBER_KEY);
+      emit();
+      throw new Error("Your saved sign-in has expired, type your password");
+    }
+    throw e;
   }
+}
+
+/** Back to no account; the server forgets the token unless this PC remembers it. */
+export function signOut() {
+  if (token && remembered?.token !== token) void api("POST", "/logout", undefined, token).catch(() => {});
+  account = null;
+  token = null;
+  setAccountLicense(null);
   emit();
 }
 
-/** Changes one account; keeps a remembered login pointing at it valid when its password changes. */
-export function patchAccount(username: string, patch: Partial<Account>) {
-  const before = accounts.find((a) => a.username === username);
-  if (!before) return;
-  const after = { ...before, ...patch };
-  setAccounts(accounts.map((a) => (a === before ? after : a)));
-  if (remembered?.username === username && remembered.hash === before.hash) setRemembered(after);
+export async function patchAccount(patch: ProfilePatch) {
+  const body: Record<string, string | null> = {};
+  for (const [field, value] of Object.entries(patch)) body[SERVER_FIELDS[field as keyof ProfilePatch]] = value ?? null;
+  apply(await api("PATCH", "/me", body, token));
 }
 
-export function removeAccount(username: string) {
-  setAccounts(accounts.filter((a) => a.username !== username));
-  if (remembered?.username === username) setRemembered(null);
+/** Ties a key to the signed-in account; another account can then no longer use it. */
+export async function activateLicense(key: string) {
+  if (!token) throw new Error("Sign in to activate a license key");
+  await verifyKey(key); // the app's own check first, for its clearer messages
+  apply(await api("POST", "/license", { key }, token));
 }
 
-export const useAccount = (username: string | null) =>
-  useSyncExternalStore(subscribe, () => (username ? (accounts.find((a) => a.username === username) ?? null) : null));
+/** Frees the account's key, so it can be activated on another account. */
+export async function removeLicense() {
+  apply(await api("DELETE", "/license", undefined, token));
+}
 
-/** Whether this account's login is remembered on this PC. */
-export const useRemembered = (username: string | null) =>
-  useSyncExternalStore(subscribe, () => !!username && remembered?.username === username && accounts.some((a) => a.username === username && a.hash === remembered?.hash));
+/** The server then ends every sign-in of this account, so a remembered one is forgotten too. */
+export async function changePassword(current: string, next: string) {
+  await api("POST", "/me/password", { current, next }, token);
+  setRemembered(false);
+}
+
+export async function deleteAccount(password: string) {
+  await api("DELETE", "/me", { password }, token);
+  if (remembered?.token === token) setRemembered(false);
+  signOut();
+}
+
+/** The signed-in account when it is this user's (null for a guest). */
+export const useAccount = (username: string | null) => useSyncExternalStore(subscribe, () => (username && account?.username === username ? account : null));
+
+/** Whether the current sign-in is remembered on this PC. */
+export const useRemembered = () => useSyncExternalStore(subscribe, () => !!token && remembered?.token === token);

@@ -14,6 +14,18 @@ const item = (en: string, hu: string) => ({ en, hu });
 
 export const CHANGELOG: Release[] = [
   {
+    version: "0.4.4",
+    date: "2026-12-03",
+    title: { en: "Online accounts and licenses", hu: "Online fiókok és licencek" },
+    items: [
+      item("Important: accounts now live on the SystemCore server, so accounts made in 0.4.3 (kept on that PC) do not carry over. Sign up again, the same name is fine; a license key you activated before has to be activated again after signing in", "Fontos: a fiókok mostantól a SystemCore szerveren vannak, ezért a 0.4.3-ban létrehozott (azon a gépen tárolt) fiókok nem jönnek át. Regisztrálj újra, ugyanazzal a névvel is lehet; a korábban aktivált licenckulcsot bejelentkezés után újra aktiválni kell"),
+      item("Sign in on any PC with the same account: your profile (name, picture, banner, about me, start page) comes with you. Passwords are hashed on the server and everything travels over HTTPS", "Ugyanazzal a fiókkal bármelyik gépen bejelentkezhetsz: a profilod (név, kép, banner, bemutatkozás, kezdőoldal) veled jön. A jelszavakat a szerver hasheli, és minden HTTPS-en utazik"),
+      item("Pro license keys belong to your account: one key, one account. Sign in to activate a key; Remove license frees it for another account", "A Pro licenckulcs a fiókodhoz tartozik: egy kulcs, egy fiók. A kulcs aktiválásához jelentkezz be; a Licenc eltávolítása felszabadítja egy másik fiók számára"),
+      item("Remember my password keeps a sign-in token for 30 days, never the password; changing the password signs you out everywhere", "A Jelszó megjegyzése 30 napig egy bejelentkezési tokent tárol, soha nem a jelszót; a jelszócsere mindenhol kiléptet"),
+      item("When the server cannot be reached, SystemCore says so within a few seconds; you can always continue as a guest", "Ha a szerver nem érhető el, a SystemCore néhány másodpercen belül jelzi; vendégként mindig folytathatod"),
+    ],
+  },
+  {
     version: "0.4.3",
     date: "2026-12-03",
     title: { en: "Sign-in, profiles, Pro license and fan control on most boards", hu: "Bejelentkezés, profilok, Pro licenc és ventilátorvezérlés a legtöbb alaplapon" },

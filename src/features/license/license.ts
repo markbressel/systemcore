@@ -43,7 +43,7 @@ export const PLANS: Plan[] = [
 export const STORE_URL = "";
 
 /** Public half of the license signing key (raw Ed25519, base64url). The private half never leaves the developer's PC. */
-export const LICENSE_PUBLIC_KEY = "rH8wvLSHcyC5hRaH3P0pH1NWtk4OIumX95FmewA9Gcw";
+export const LICENSE_PUBLIC_KEY = "LdE1AM34R7BxvcJjQsyKxqCj3E7Om1n5fKePh46hZg0";
 
 export interface LicenseInfo {
   /** Short random id, to tell keys apart. */

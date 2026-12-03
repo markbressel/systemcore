@@ -1,9 +1,8 @@
-// The Pro license of this PC (not of an account: whoever uses SystemCore here gets it).
+// The Pro license: a key belongs to an account on the SystemCore server (activated in stores/accounts.ts).
 // Early access: until paid licenses start, every installation is Pro for a year from its first start.
 import { useSyncExternalStore } from "react";
 import { isActive, verifyKey, type LicenseInfo } from "../features/license/license";
 
-const KEY = "systemcore.license";
 const FIRST_START_KEY = "systemcore.firstStart";
 const EARLY_ACCESS_DAYS = 365;
 
@@ -39,33 +38,21 @@ const fallback = (): LicenseState => earlyAccess() ?? { status: "free" };
 /** A bought key that has run out still gets the early-access year if that is longer. */
 const stateOf = (info: LicenseInfo): LicenseState => (isActive(info) ? { status: "pro", info } : (earlyAccess() ?? { status: "expired", info }));
 
-/** The saved key, checked again at every start. */
+/** At start: no account yet, so the early-access year or the free version. */
 export function startLicense() {
-  let saved: string | null = null;
-  try {
-    saved = localStorage.getItem(KEY);
-  } catch {
-    // no storage
-  }
   set(fallback());
-  if (saved) verifyKey(saved).then((info) => set(stateOf(info)), () => set(fallback()));
 }
 
-/** Checks and saves a key; throws the reason when it is refused. */
-export async function activateLicense(key: string) {
-  const info = await verifyKey(key);
-  localStorage.setItem(KEY, key.replace(/\s+/g, ""));
-  set(stateOf(info));
-  return info;
-}
+let applied: string | null = null;
 
-export function removeLicense() {
-  try {
-    localStorage.removeItem(KEY);
-  } catch {
-    // nothing saved
-  }
-  set(fallback());
+/** The signed-in account's key from the server (null: none, or signed out), checked here again before it counts. */
+export function setAccountLicense(key: string | null) {
+  applied = key;
+  if (!key) return set(fallback());
+  verifyKey(key).then(
+    (info) => applied === key && set(stateOf(info)),
+    () => applied === key && set(fallback()),
+  );
 }
 
 export const useLicense = () =>

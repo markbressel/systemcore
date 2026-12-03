@@ -2,8 +2,8 @@ import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 
 import { Eye, EyeOff, KeyRound, Loader2, LogIn, ShieldCheck, User as UserIcon, UserPlus, UserRound } from "lucide-react";
 import logo from "../../assets/logo.png";
 import { t } from "../../lib/i18n";
-import { getAccounts, getRemembered, patchAccount, setAccounts, setRemembered } from "../../stores/accounts";
-import { checkLogin, createAccount, rememberedAccount, signUpProblem } from "./accounts";
+import { getRememberedName, logIn, resume, signUp } from "../../stores/accounts";
+import { signUpProblem } from "./accounts";
 
 /** Shown in the password field for a remembered password (the password itself is never stored). */
 const SAVED = "•".repeat(10);
@@ -20,9 +20,9 @@ const step = (i: number) => ({ "--i": i }) as CSSProperties;
 
 /** Shown after the splash on every start: log in, sign up, or go on as a guest. */
 export function LoginScreen({ onEnter }: { onEnter: (user: User) => void }) {
-  const [saved] = useState(() => rememberedAccount(getAccounts(), getRemembered()));
+  const [saved] = useState(() => getRememberedName());
   const [mode, setMode] = useState<Mode>("login");
-  const [username, setUsername] = useState(saved?.username ?? "");
+  const [username, setUsername] = useState(saved ?? "");
   const [password, setPassword] = useState(saved ? SAVED : "");
   const [usingSaved, setUsingSaved] = useState(saved != null);
   const [confirm, setConfirm] = useState("");
@@ -59,10 +59,6 @@ export function LoginScreen({ onEnter }: { onEnter: (user: User) => void }) {
   };
 
   const enter = (user: User) => {
-    if (user.name) {
-      const a = getAccounts().find((x) => x.username === user.name);
-      patchAccount(user.name, { lastLoginAt: Date.now(), loginCount: (a?.loginCount ?? 0) + 1 });
-    }
     setLeaving(true);
     window.setTimeout(() => onEnter(user), EXIT_MS);
   };
@@ -78,22 +74,22 @@ export function LoginScreen({ onEnter }: { onEnter: (user: User) => void }) {
     setBusy(true);
     setError(null);
     try {
-      const accounts = getAccounts();
       if (mode === "login") {
-        const a = usingSaved && saved && saved.username === username.trim() ? saved : await checkLogin(accounts, username, password);
-        if (!a) return fail("Wrong username or password");
-        setRemembered(rememberMe ? a : null);
+        const a = usingSaved && saved === username.trim() ? await resume(rememberMe) : await logIn(username, password, rememberMe);
         enter({ name: a.username });
       } else {
-        const problem = signUpProblem(accounts, username, password, confirm);
+        const problem = signUpProblem(username, password, confirm);
         if (problem) return fail(problem);
-        const a = await createAccount(username, password);
-        setAccounts([...accounts, a]);
-        setRemembered(rememberMe ? a : null);
+        const a = await signUp(username, password, rememberMe);
         enter({ name: a.username });
       }
     } catch (err) {
-      fail(String(err));
+      // A remembered sign-in that no longer works: type the password instead.
+      if (usingSaved) {
+        setUsingSaved(false);
+        setPassword("");
+      }
+      fail(err instanceof Error ? err.message : String(err));
     } finally {
       setBusy(false);
     }
@@ -204,7 +200,7 @@ export function LoginScreen({ onEnter }: { onEnter: (user: User) => void }) {
         </button>
 
         <p className="login__note" style={step(7)}>
-          {t("Accounts are stored on this PC only.")}
+          {t("Accounts are stored on the SystemCore server.")}
         </p>
       </section>
     </div>

@@ -1,0 +1,68 @@
+# SystemCore server: MySQL plus the API in front of it. Start with `docker compose up -d --build` in this folder.
+# The same folder runs on a NAS (Synology Container Manager, QNAP Container Station): copy it with its .env file.
+name: systemcore
+
+services:
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: systemcore
+      MYSQL_USER: systemcore
+      MYSQL_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?set DB_ROOT_PASSWORD in .env}
+    volumes:
+      - db-data:/var/lib/mysql
+      - ./db:/docker-entrypoint-initdb.d:ro
+    # No ports: only the API reaches the database.
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p$$MYSQL_ROOT_PASSWORD"]
+      interval: 5s
+      retries: 30
+
+  api:
+    build: ./api
+    restart: unless-stopped
+    environment:
+      DB_HOST: db
+      DB_USER: systemcore
+      DB_PASSWORD: ${DB_PASSWORD}
+      DB_NAME: systemcore
+    # This PC only: the internet comes in through Tailscale Funnel (`tailscale funnel --bg 8787`), which adds X-Forwarded-For.
+    ports:
+      - "127.0.0.1:${API_PORT:-8787}:8787"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # A dump of the database into ./backups at start and then every day; the last 14 days are kept.
+  # Restore: gunzip -c backups/<file>.sql.gz | docker compose exec -T db sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" systemcore'
+  backup:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_PWD: ${DB_ROOT_PASSWORD}
+    volumes:
+      - ./backups:/backups
+    depends_on:
+      db:
+        condition: service_healthy
+    # Written under a temporary name first, so a failed dump never replaces a good file; leftovers are swept by find.
+    entrypoint:
+      - sh
+      - -c
+      - |
+        while true; do
+          f=/backups/systemcore-$$(date +%F).sql.gz
+          if mysqldump -h db -uroot --single-transaction --routines systemcore | gzip > "$$f.tmp" && gzip -t "$$f.tmp"; then
+            mv "$$f.tmp" "$$f" && echo "backup: $$f"
+          else
+            echo "backup FAILED" >&2
+          fi
+          find /backups -name 'systemcore-*.tmp' -delete
+          find /backups -name 'systemcore-*.sql.gz' -mtime +14 -delete
+          sleep 86400
+        done
+
+volumes:
+  db-data:

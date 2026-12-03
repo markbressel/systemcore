@@ -155,7 +155,7 @@ const setLanguage = (lang) => `(() => { const s = JSON.parse(localStorage.getIte
 
 // The developer's own accounts and license stay out of the pictures: set aside for the run (and backed up to a file
 // in case the run breaks), written back at the end.
-const PRIVATE = ["systemcore.accounts", "systemcore.rememberLogin", "systemcore.license"];
+const PRIVATE = ["systemcore.session"];
 const BACKUP = join(tmpdir(), "systemcore-screenshots-backup.json");
 const restorePrivate = (saved) => `(${saved}).forEach(([k, v]) => (v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v)))`;
 

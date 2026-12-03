@@ -45,14 +45,14 @@ import { PageContainer } from "../../components/layout/PageContainer";
 import { formatBytes } from "../../lib/format";
 import { getLanguage, t } from "../../lib/i18n";
 import { openLink } from "../../lib/tauri";
-import { getAccounts, patchAccount, removeAccount, setRemembered, useAccount, useRemembered } from "../../stores/accounts";
+import { activateLicense, changePassword as changeServerPassword, deleteAccount, patchAccount, removeLicense, setRemembered, useAccount, useRemembered } from "../../stores/accounts";
 import { useBenchmark } from "../../stores/benchmark";
 import { useHardware } from "../../stores/hardware";
 import { useJournal } from "../../stores/journal";
-import { activateLicense, removeLicense, useLicense } from "../../stores/license";
+import { useLicense } from "../../stores/license";
 import { useTelemetry } from "../../stores/telemetry";
 import { specReport } from "../hardware/report";
-import { BIO_MAX, checkLogin, createAccount, DISPLAY_NAME_MAX, passwordProblem, shownName, type Account } from "../auth/accounts";
+import { BIO_MAX, DISPLAY_NAME_MAX, passwordProblem, shownName, type Account } from "../auth/accounts";
 import type { User } from "../auth/LoginScreen";
 import { daysLeft, PLANS, STORE_URL, type PlanId } from "../license/license";
 import { achievements, unlocked, type Achievement } from "./achievements";
@@ -183,14 +183,14 @@ function DetailsPanel({ account }: { account: Account }) {
     }
   };
 
-  const save = (e: FormEvent) => {
+  const save = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
     try {
-      patchAccount(account.username, { displayName: displayName.trim() || undefined, bio: bio.trim() || undefined, color, avatar: picture ?? undefined, banner });
+      await patchAccount({ displayName: displayName.trim() || undefined, bio: bio.trim() || undefined, color, avatar: picture ?? undefined, banner });
       setSaved(true);
-    } catch {
-      setError("Could not save: the picture may be too big for the storage");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
     }
   };
 
@@ -457,7 +457,7 @@ function PreferencesPanel({ account, onNavigate }: { account: Account; onNavigat
         <span className="profile-form__label">
           <Home aria-hidden="true" /> {t("Start page")}
         </span>
-        <select className="input" value={account.startPage ?? "overview"} onChange={(e) => patchAccount(account.username, { startPage: e.target.value })}>
+        <select className="input" value={account.startPage ?? "overview"} onChange={(e) => void patchAccount({ startPage: e.target.value }).catch(() => {})}>
           {NAV_SECTIONS.map((s) => (
             <optgroup key={s.title} label={t(s.title)}>
               {s.pages
@@ -485,7 +485,7 @@ function PreferencesPanel({ account, onNavigate }: { account: Account; onNavigat
 // ---- security ----
 
 function SecurityPanel({ account, onLogout }: { account: Account; onLogout: () => void }) {
-  const remembered = useRemembered(account.username);
+  const remembered = useRemembered();
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -498,17 +498,13 @@ function SecurityPanel({ account, onLogout }: { account: Account; onLogout: () =
     setBusy(true);
     setMessage(null);
     try {
-      if (!(await checkLogin(getAccounts(), account.username, current))) return setMessage({ ok: false, text: "The current password is wrong" });
       const problem = passwordProblem(next, confirm);
       if (problem) return setMessage({ ok: false, text: problem });
-      const fresh = await createAccount(account.username, next);
-      patchAccount(account.username, { salt: fresh.salt, hash: fresh.hash });
-      setCurrent("");
-      setNext("");
-      setConfirm("");
-      setMessage({ ok: true, text: "Password changed" });
+      await changeServerPassword(current, next);
+      // The server ended every sign-in: back to the sign-in screen, to log in with the new password.
+      onLogout();
     } catch (err) {
-      setMessage({ ok: false, text: String(err) });
+      setMessage({ ok: false, text: err instanceof Error ? err.message : String(err) });
     } finally {
       setBusy(false);
     }
@@ -535,7 +531,7 @@ function SecurityPanel({ account, onLogout }: { account: Account; onLogout: () =
 
       <div className="profile-security__row">
         <label className="checkbox">
-          <input type="checkbox" checked={remembered} onChange={(e) => setRemembered(e.target.checked ? account : null)} />
+          <input type="checkbox" checked={remembered} onChange={(e) => setRemembered(e.target.checked)} />
           {t("Remember my password on this PC")}
         </label>
         <button type="button" className="button button--secondary" onClick={onLogout}>
@@ -546,7 +542,7 @@ function SecurityPanel({ account, onLogout }: { account: Account; onLogout: () =
       <div className="profile-danger">
         <div>
           <div className="profile-danger__title">{t("Delete account")}</div>
-          <p className="page__note">{t("Removes this account and its profile from this PC. The license stays.")}</p>
+          <p className="page__note">{t("Removes this account and its profile from the server. The license stays.")}</p>
         </div>
         <button type="button" className="button button--danger" onClick={() => setDeleting(true)}>
           <Trash2 className="button__icon" aria-hidden="true" /> {t("Delete account")}
@@ -561,9 +557,12 @@ function DeleteDialog({ account, onDone, onCancel }: { account: Account; onDone:
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const confirmDelete = async () => {
-    if (!(await checkLogin(getAccounts(), account.username, password))) return setError("The password is wrong");
-    removeAccount(account.username);
-    onDone();
+    try {
+      await deleteAccount(password);
+      onDone();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
   };
   return (
     <ConfirmDialog title={t("Delete account “{name}”?", { name: account.username })} confirm={t("Delete account")} danger onConfirm={() => void confirmDelete()} onCancel={onCancel}>
@@ -579,7 +578,7 @@ function DeleteDialog({ account, onDone, onCancel }: { account: Account; onDone:
 function GuestPanel({ onLogout }: { onLogout: () => void }) {
   return (
     <HardwareCard title={t("Your own profile")} icon={UserPlus}>
-      <p className="page__note">{t("Create a free account on this PC to get:")}</p>
+      <p className="page__note">{t("Create a free account to get:")}</p>
       <ul className="profile-perks">
         <li>
           <Check aria-hidden="true" /> {t("Your name and picture in the menu")}
@@ -712,16 +711,16 @@ function LicensePanel() {
       )}
       {removing && (
         <ConfirmDialog
-          title={t("Remove the license from this PC?")}
+          title={t("Remove the license from your account?")}
           confirm={t("Remove license")}
           danger
           onConfirm={() => {
-            removeLicense();
             setRemoving(false);
+            removeLicense().catch((err) => setMessage({ ok: false, text: err instanceof Error ? err.message : String(err) }));
           }}
           onCancel={() => setRemoving(false)}
         >
-          {t("SystemCore goes back to the free version. You can activate the same key again later.")}
+          {t("SystemCore goes back to the free version. You can activate the same key again later, also on another account.")}
         </ConfirmDialog>
       )}
     </HardwareCard>

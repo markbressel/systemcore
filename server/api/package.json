@@ -1,0 +1,11 @@
+{
+  "name": "systemcore-api",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "node license.check.ts && node server.check.ts"
+  },
+  "dependencies": {
+    "mysql2": "^3.11.0"
+  }
+}

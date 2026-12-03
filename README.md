@@ -26,16 +26,15 @@ one-click updates for all your programs, a gamer's app loadout, IT and gaming ne
 
 ---
 
-## What's new in 0.4.3
+## What's new in 0.4.4
 
-- **Sign-in screen** after the splash: **log in**, **sign up** or **continue as a guest**. Accounts stay on this PC, passwords are stored only as salted hashes, and SystemCore can **remember your password**.
-- **Profile** (App menu, or click your card under the logo): display name, picture or avatar color, banner, a few words about you, the page to start on, password change, log out and account deletion.
-- **Achievements** worked out from what SystemCore already knows (sign-ins, benchmarks, game sessions), and a **My PC** card with your best benchmark scores and a **Copy specs** button.
-- **SystemCore Pro**: license keys can be activated on the Profile page. **During early access every installation gets Pro free for a year.**
-- **Motherboard fan control on most desktop boards**: Nuvoton NCT67xx (ASUS, ASRock), Nuvoton NCT668x (MSI) and every ITE chip with 8-bit PWM (Gigabyte), on both Super I/O ports. MSI 800-series boards are not supported yet.
-- A clearer message when a PC has no fan controller that programs can reach (laptops, many prebuilt PCs).
+- **Important:** accounts now live on the **SystemCore server**, so accounts made in 0.4.3 (kept on that PC) do not carry over. **Sign up again** (the same name is fine). A license key you activated before has to be activated again after signing in.
+- **Sign in on any PC** with the same account: your profile comes with you. Passwords are hashed on the server and everything travels over HTTPS.
+- **Pro license keys belong to your account**: one key, one account. **Remove license** frees it for another account.
+- **Remember my password** keeps a sign-in token for 30 days, never the password. Changing the password signs you out everywhere.
+- When the server cannot be reached, SystemCore says so within a few seconds; you can always **continue as a guest**.
 
-Earlier: **0.4.2** added the Cooling page with fan curves and the half-circle menu; **0.4.1** Games, My PC, display tools and AMD/Intel GPU sensors; **0.4.0** the game check, Updater, Loadout, News, About and more RGB hardware.
+Earlier: **0.4.3** added sign-in, profiles, the Pro license and fan control on most boards; **0.4.2** added the Cooling page with fan curves and the half-circle menu; **0.4.1** Games, My PC, display tools and AMD/Intel GPU sensors; **0.4.0** the game check, Updater, Loadout, News, About and more RGB hardware.
 
 All releases and their notes: [Releases](https://github.com/markbressel/systemcore/releases). The app's **About** page shows the same changelog.
 
@@ -46,7 +45,7 @@ All releases and their notes: [Releases](https://github.com/markbressel/systemco
 3. The installer also offers **PawnIO**, a small signed hardware driver used for RAM lighting, the Ryzen CPU temperature and the motherboard's fan headers. It asks for administrator rights in its own prompt; if you decline, everything else still works (see [Hardware access](#hardware-access-pawnio)).
 4. Done. Future versions install from inside the app (see [Updates](#updates)).
 
-No account, no ads, no telemetry, no background services.
+No account needed, no ads, no telemetry, no background services.
 
 ## Features
 
@@ -192,12 +191,12 @@ No account, no ads, no telemetry, no background services.
 <table>
   <tr>
     <td width="50%"><img src="docs/screenshots/login.png" alt="Sign-in" /></td>
-    <td width="50%"><b>Sign-in</b>: after the splash, log in, sign up or continue as a guest. Accounts are kept on this PC (no online account); passwords are stored only as salted PBKDF2 hashes. <b>Remember my password</b> fills in the sign-in next time.</td>
+    <td width="50%"><b>Sign-in</b>: after the splash, log in, sign up or continue as a guest. Accounts live on the SystemCore server, so the same account works on any PC; passwords are hashed there (scrypt) and never stored in the app. <b>Remember my password</b> keeps a 30-day sign-in token, never the password.</td>
   </tr>
   <tr>
     <td width="50%"><img src="docs/screenshots/profile.png" alt="Profile" /></td>
     <td width="50%"><b>Profile</b> (App menu, or the card under the logo): display name, picture or avatar color, banner, about me, the page SystemCore opens after sign-in, password change, remembered sign-in, log out and account deletion. <b>Achievements</b> come from what SystemCore already records, and <b>My PC</b> shows your parts, your best benchmark scores and copies the spec report.<br /><br />
-    <b>License</b>: Free, Pro (yearly) and Pro Lifetime. A license key is activated here and belongs to the PC, not to an account. <b>During early access every installation is Pro for a year from its first start.</b></td>
+    <b>License</b>: Free, Pro (yearly) and Pro Lifetime. A license key is activated here (signed in) and belongs to your account: one key, one account. <b>During early access every installation is Pro for a year from its first start.</b></td>
   </tr>
 </table>
 
@@ -274,7 +273,9 @@ Every update is signed. The app refuses any installer that was not signed with t
 
 ## Privacy
 
-Everything is measured and shown locally. Accounts and profiles exist only on this PC (there is no online account), license keys are checked offline, and SystemCore has no analytics and sends no telemetry. It makes only these network requests:
+Everything is measured and shown locally, and SystemCore has no analytics and sends no telemetry. It makes only these network requests:
+
+- **accounts**: when you sign up, sign in or change your profile or license, the SystemCore server (`server/` in this repository) receives your user name, password (over HTTPS; only a hash is stored), profile and license key. Guests send nothing;
 
 - the **Speed Test**, and only when you start it (Cloudflare);
 - the **ping** reading: a TCP handshake to `1.1.1.1:443` every 2 seconds, without sending any data;
@@ -325,7 +326,11 @@ node scripts/license-key.mjs issue "Buyer Name" lifetime     # Pro Lifetime
 node scripts/license-key.mjs issue "buyer@mail.com" yearly   # Pro for 12 months (add a number for other lengths)
 ```
 
-Back up the key file and never commit it: without it no new keys can be made that released versions accept, and with it anyone can make keys. `init` creates it once and refuses to replace it.
+A key is tied to the first account that activates it; revoke one with the command in `server/db/schema.sql`. Back up the key file and never commit it: without it no new keys can be made that released versions accept, and with it anyone can make keys. `init` creates it once and refuses to replace it.
+
+### Server
+
+`server/` holds the account server: MySQL plus a small Node API, run with Docker (`docker compose up -d --build` in that folder, passwords in `server/.env`, see `.env.example`). It is published through Tailscale Funnel under the machine name `systemcore` (`tailscale funnel --bg 8787`), the address in `src/lib/api.ts`. A backup container writes a daily dump to `server/backups` and keeps 14 days. `npm run check` in `server/api` tests the running API.
 
 ## Architecture
 
@@ -369,8 +374,8 @@ React pages (src/features/*)
 
 ### Known limitations
 
-- **Accounts** live on one PC and are not synced; a forgotten password cannot be recovered (sign up again with another name).
-- **License keys** are checked offline: a key cannot be revoked, and the yearly plan is a key with an end date, not an automatic subscription. Online purchase is not open yet.
+- **Accounts** need the SystemCore server, which runs on the developer's PC for now: when it is off, sign-in waits and you can continue as a guest. A forgotten password cannot be recovered yet.
+- **License keys**: the yearly plan is a key with an end date, not an automatic subscription. Online purchase is not open yet.
 - **CPU temperature** without LibreHardwareMonitor needs PawnIO and administrator mode, and currently AMD Ryzen. Intel CPU temperature through PawnIO is planned.
 - **GPU power and saturation** are NVIDIA-only for now.
 - **Motherboard fan control** works on boards with an ITE (Gigabyte) or Nuvoton (ASUS, ASRock, MSI) sensor chip; laptops and most prebuilt PCs do not expose their fans. Header names and the processor/case split are known for the B550 AORUS ELITE family; elsewhere the chip's usual wiring is assumed (ITE: header 1, Nuvoton NCT67xx: header 2, MSI: CPU fan and pump are the processor cooler). Case and processor curves (and NVIDIA's) run while SystemCore is running; several fans on one header (splitter or hub) report one speed. Fans on a SATA-powered hub or the case's own controller cannot be controlled.

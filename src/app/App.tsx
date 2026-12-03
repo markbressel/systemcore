@@ -3,7 +3,7 @@ import { IgnitionSplash } from "../features/splash/IgnitionSplash";
 import { LoginScreen, type User } from "../features/auth/LoginScreen";
 import { ProfilePage } from "../features/profile/ProfilePage";
 import { startLicense } from "../stores/license";
-import { getAccounts } from "../stores/accounts";
+import { getAccount, signOut } from "../stores/accounts";
 import { findPage } from "../components/layout/navigation";
 import { AppShell } from "../components/layout/AppShell";
 import { LoadingState, PageErrorBoundary } from "../components/feedback/States";
@@ -71,7 +71,7 @@ export function App() {
   // Signed in: start on the account's chosen page (if it still exists).
   const enter = (u: User) => {
     setUser(u);
-    const start = getAccounts().find((a) => a.username === u.name)?.startPage as PageId | undefined;
+    const start = (u.name ? getAccount()?.startPage : undefined) as PageId | undefined;
     try {
       if (start) setPage((findPage(start), start));
     } catch {
@@ -81,6 +81,7 @@ export function App() {
 
   // Back to the sign-in screen; the next user starts on the Overview.
   const logout = () => {
+    signOut();
     setUser(null);
     setPage("overview");
     setHistory([]);
